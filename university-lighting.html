@@ -1,0 +1,1477 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Тема № 7 — Интеллектуальная система управления освещением университета</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f3f6fa;
+      --card: #ffffff;
+      --border: #dce3ec;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #16a34a;
+      --success-bg: #dcfce7;
+      --warn: #d97706;
+      --warn-bg: #fef3c7;
+      --danger: #dc2626;
+      --danger-bg: #fee2e2;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 1420px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* Header */
+    .header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .title-block h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .title-block p {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button, select {
+      font: inherit;
+      font-size: 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    button:hover { background: #f8fafc; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+
+    .btn-success {
+      background: var(--success);
+      color: #fff;
+      border-color: var(--success);
+      font-weight: 600;
+    }
+    .btn-success:hover { background: #15803d; }
+
+    .btn-danger {
+      background: #fff;
+      color: var(--danger);
+      border-color: #fecaca;
+    }
+    .btn-danger:hover { background: var(--danger-bg); }
+
+    /* KPI Row */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .kpi-value {
+      font-size: 21px;
+      font-weight: 700;
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-ok { background: var(--success-bg); color: var(--success); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn); }
+    .badge-bad { background: var(--danger-bg); color: var(--danger); }
+    .badge-neutral { background: #e2e8f0; color: #334155; }
+
+    /* Main Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.65fr 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+
+    .panel-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0 0 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .panel-sub {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    /* Floor Plan Rooms */
+    .rooms-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .room-card {
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      position: relative;
+      transition: background 0.3s ease, border-color 0.25s ease;
+      background: #fafafa;
+    }
+    .room-card.in-norm { border-color: #86efac; }
+    .room-card.low-lux { border-color: #fca5a5; }
+    .room-card.high-lux { border-color: #fcd34d; }
+    .room-card.unoccupied { border-style: dashed; border-color: #cbd5e1; }
+
+    .room-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .room-name {
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .room-meta {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .occupancy-btn {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+    .occupancy-btn.present {
+      background: #dbeafe;
+      color: #1d4ed8;
+      border-color: #bfdbfe;
+    }
+    .occupancy-btn.empty {
+      background: #f1f5f9;
+      color: #64748b;
+      border-color: #e2e8f0;
+    }
+
+    .room-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(203, 213, 225, 0.6);
+      border-radius: 8px;
+      padding: 8px;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    .metric-val {
+      font-weight: 700;
+      font-size: 14px;
+      display: block;
+    }
+    .metric-lbl {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .dimmer-bar-wrap {
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+    .dimmer-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #f59e0b, #fde047);
+      transition: width 0.25s ease;
+    }
+
+    .manual-room-ctrl {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      font-size: 12px;
+    }
+    .manual-room-ctrl.active { display: flex; }
+    .manual-room-ctrl input[type="range"] { flex: 1; }
+
+    /* Charts */
+    .charts-wrap {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    .chart-box {
+      position: relative;
+      height: 230px;
+      width: 100%;
+    }
+
+    /* Right Panel Controls */
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .mode-btn {
+      padding: 9px 10px;
+      font-weight: 600;
+      text-align: center;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+    }
+    .mode-btn.selected {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+    .form-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+    .form-group input[type="range"] {
+      width: 100%;
+    }
+    .inputs-2col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .num-input {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font: inherit;
+      font-size: 13px;
+    }
+
+    .preset-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .preset-btn {
+      text-align: left;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+    .preset-btn.active-preset {
+      border-color: var(--primary);
+      background: #eff6ff;
+      font-weight: 600;
+    }
+
+    /* Loop diagram */
+    .loop-diagram {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      text-align: center;
+      font-size: 11px;
+    }
+    .loop-node {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 4px;
+      transition: 0.2s;
+    }
+    .loop-node.pulse {
+      border-color: var(--primary);
+      background: #eff6ff;
+    }
+    .loop-node strong {
+      display: block;
+      font-size: 12px;
+      margin-bottom: 2px;
+    }
+
+    /* Event Log */
+    .log-box {
+      max-height: 210px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #f8fafc;
+      font-size: 12px;
+    }
+    .log-item {
+      padding: 6px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      gap: 8px;
+      align-items: baseline;
+    }
+    .log-item:last-child { border-bottom: none; }
+    .log-time {
+      font-family: ui-monospace, monospace;
+      color: var(--muted);
+      min-width: 58px;
+      font-weight: 600;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      max-width: 760px;
+      width: 100%;
+      padding: 20px;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .modal-header h2 { margin: 0; font-size: 18px; }
+
+    table.stats-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 10px;
+    }
+    table.stats-table th, table.stats-table td {
+      border: 1px solid var(--border);
+      padding: 7px 9px;
+      text-align: left;
+    }
+    table.stats-table th {
+      background: #f8fafc;
+      font-weight: 600;
+    }
+
+    @media (max-width: 1050px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .main-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .rooms-grid { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Top Header -->
+  <header class="header">
+    <div class="title-block">
+      <h1>Интеллектуальная система управления освещением университета</h1>
+      <p>Практическое задание · Тема № 7 · Имитационная модель с обратной связью</p>
+    </div>
+    <div class="controls-bar">
+      <button id="btnStart" class="btn-success">▶ Старт</button>
+      <button id="btnPause" disabled>⏸ Пауза</button>
+      <button id="btnStep">⏭ Шаг (+1 мин)</button>
+      <button id="btnReset" class="btn-danger">↺ Сброс</button>
+      <select id="speedSelect" title="Скорость моделирования">
+        <option value="1000">1× (1 шаг/сек)</option>
+        <option value="500" selected>2× (2 шага/сек)</option>
+        <option value="200">5× (5 шагов/сек)</option>
+        <option value="80">12× (быстро)</option>
+      </select>
+      <button id="btnStats" class="btn-primary">📊 Статистика</button>
+      <button id="btnCsv">⬇ CSV</button>
+    </div>
+  </header>
+
+  <!-- KPI Summary -->
+  <section class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Модельное время</div>
+      <div class="kpi-value"><span id="kpiTime">0 мин</span></div>
+      <div class="kpi-sub" id="kpiClock">Время суток: 08:00</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-label">Ср. освещённость (занятые ауд.)</div>
+      <div class="kpi-value">
+        <span id="kpiLux">0 лк</span>
+        <span id="kpiLuxBadge" class="badge badge-neutral">—</span>
+      </div>
+      <div class="kpi-sub" id="kpiTargetRange">Норма: 300–500 лк</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-label">Текущая мощность</div>
+      <div class="kpi-value"><span id="kpiPower">0.00 кВт</span></div>
+      <div class="kpi-sub" id="kpiBasePower">Без автоматики: 3.10 кВт</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-label">Энергия и экономия</div>
+      <div class="kpi-value">
+        <span id="kpiEnergy">0.000 кВт·ч</span>
+        <span id="kpiSavingBadge" class="badge badge-ok">0%</span>
+      </div>
+      <div class="kpi-sub" id="kpiBaseEnergy">База: 0.000 кВт·ч</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-label">Первая нормализация</div>
+      <div class="kpi-value"><span id="kpiNorm">—</span></div>
+      <div class="kpi-sub" id="kpiSwitches">Переключений светильников: 0</div>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <div class="main-grid">
+
+    <!-- Left Column: Floor Plan + Charts + Log -->
+    <div>
+      <div class="panel">
+        <div class="panel-title">
+          <span>Схема учебного крыла (объект управления и датчики)</span>
+          <span class="panel-sub">Нажмите «Люди есть / Пусто», чтобы проверить реакцию датчика присутствия</span>
+        </div>
+        <div class="rooms-grid" id="roomsGrid"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>Графики моделирования</span>
+          <span class="panel-sub">Зелёная область — допустимый диапазон освещённости</span>
+        </div>
+        <div class="charts-wrap">
+          <div class="chart-box">
+            <canvas id="luxChart"></canvas>
+          </div>
+          <div class="chart-box">
+            <canvas id="powerChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>Журнал работы контроллера и событий</span>
+          <span class="panel-sub" id="logCount">Записей: 0</span>
+        </div>
+        <div class="log-box" id="logBox"></div>
+      </div>
+    </div>
+
+    <!-- Right Column: Mode, Presets, Environment, Loop -->
+    <div>
+      <div class="panel">
+        <div class="panel-title"><span>Режим управления</span></div>
+        <div class="mode-switch">
+          <button id="modeAutoBtn" class="mode-btn selected">🤖 Автоматический</button>
+          <button id="modeManualBtn" class="mode-btn">🖐 Ручной</button>
+        </div>
+        <p id="modeDesc" style="margin:0; font-size:12px; color:var(--muted);">
+          Контроллер автоматически регулирует яркость светильников по датчикам освещённости и присутствия.
+        </p>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>Сценарии экспериментов</span>
+          <span class="panel-sub">Сброс и запуск с заданных условий</span>
+        </div>
+        <div class="preset-list" id="presetList">
+          <button class="preset-btn active-preset" data-preset="normal">
+            <span>1. Нормальный учебный день</span>
+            <span class="badge badge-neutral">600 лк улица</span>
+          </button>
+          <button class="preset-btn" data-preset="cloudy">
+            <span>2. Пасмурное утро (дефицит света)</span>
+            <span class="badge badge-bad">120 лк улица</span>
+          </button>
+          <button class="preset-btn" data-preset="sunny">
+            <span>3. Яркий солнечный день (у окон)</span>
+            <span class="badge badge-warn">1400 лк улица</span>
+          </button>
+          <button class="preset-btn" data-preset="break">
+            <span>4. Перемена / пустые аудитории</span>
+            <span class="badge badge-neutral">Людей нет</span>
+          </button>
+          <button class="preset-btn" data-preset="evening">
+            <span>5. Вечерняя пара (сумерки)</span>
+            <span class="badge badge-bad">30 лк улица</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span>Параметры среды и контроллера</span></div>
+
+        <div class="form-group">
+          <div class="form-row">
+            <label for="outdoorSlider">Уличное освещение:</label>
+            <strong id="outdoorVal">600 лк</strong>
+          </div>
+          <input type="range" id="outdoorSlider" min="0" max="1800" step="20" value="600" />
+        </div>
+
+        <div class="form-group">
+          <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+            <input type="checkbox" id="dayCycleCheck" />
+            Имитировать суточный ход солнца (по часам)
+          </label>
+        </div>
+
+        <div class="inputs-2col form-group">
+          <div>
+            <div class="form-row"><label for="minLuxInput">Мин. норма (лк)</label></div>
+            <input type="number" id="minLuxInput" class="num-input" value="300" min="100" max="450" step="25" />
+          </div>
+          <div>
+            <div class="form-row"><label for="maxLuxInput">Макс. норма (лк)</label></div>
+            <input type="number" id="maxLuxInput" class="num-input" value="500" min="350" max="900" step="25" />
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+          <div class="form-row">
+            <label for="delaySlider">Задержка отключения (без людей):</label>
+            <strong id="delayVal">2 мин</strong>
+          </div>
+          <input type="range" id="delaySlider" min="0" max="10" step="1" value="2" />
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span>Контур обратной связи</span></div>
+        <div class="loop-diagram" id="loopDiagram">
+          <div class="loop-node" id="nodeObj"><strong>1. Объект</strong>Аудитории и холл</div>
+          <div class="loop-node" id="nodeSens"><strong>2. Датчики</strong>Люксы и движение</div>
+          <div class="loop-node" id="nodeCtrl"><strong>3. Контроллер</strong>Диммер и логика</div>
+          <div class="loop-node" id="nodeAct"><strong>4. Светильники</strong>LED 0–100%</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Statistics Modal -->
+<div class="modal-backdrop" id="statsModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Итоговая статистика моделирования</h2>
+      <button id="closeStatsBtn">✕ Закрыть</button>
+    </div>
+    <div id="statsSummary"></div>
+    <table class="stats-table">
+      <thead>
+        <tr>
+          <th>Помещение</th>
+          <th>Нач. / Тек. свет</th>
+          <th>Занятость</th>
+          <th>Время работы ламп</th>
+          <th>Перекл.</th>
+          <th>Расход (кВт·ч)</th>
+        </tr>
+      </thead>
+      <tbody id="statsTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+(() => {
+  // === 1. Конфигурация помещений университета ===
+  const ROOM_TEMPLATES = [
+    {
+      id: "aud101",
+      name: "Аудитория 101 (у окон)",
+      type: "Большие окна на юг",
+      daylightFactor: 0.50,
+      maxLampLux: 500,
+      maxPowerKw: 0.60
+    },
+    {
+      id: "aud102",
+      name: "Лекционная 102",
+      type: "Среднее естеств. освещение",
+      daylightFactor: 0.25,
+      maxLampLux: 550,
+      maxPowerKw: 1.20
+    },
+    {
+      id: "comp103",
+      name: "Комп. класс 103",
+      type: "Приглушённые жалюзи",
+      daylightFactor: 0.18,
+      maxLampLux: 500,
+      maxPowerKw: 0.80
+    },
+    {
+      id: "hall",
+      name: "Коридор / Холл 1 эт.",
+      type: "Внутреннее пространство",
+      daylightFactor: 0.12,
+      maxLampLux: 450,
+      maxPowerKw: 0.50
+    }
+  ];
+
+  // === 2. Готовые сценарии экспериментов ===
+  const PRESETS = {
+    normal: {
+      name: "Нормальный учебный день",
+      startHour: 10,
+      outdoorLux: 600,
+      dayCycle: false,
+      occupied: [true, true, false, true],
+      initialDimmer: [40, 60, 0, 50]
+    },
+    cloudy: {
+      name: "Пасмурное утро (дефицит света)",
+      startHour: 8,
+      outdoorLux: 120,
+      dayCycle: false,
+      occupied: [true, true, true, true],
+      initialDimmer: [0, 0, 0, 0]
+    },
+    sunny: {
+      name: "Яркий солнечный день",
+      startHour: 13,
+      outdoorLux: 1400,
+      dayCycle: false,
+      occupied: [true, true, true, false],
+      initialDimmer: [90, 90, 80, 70]
+    },
+    break: {
+      name: "Перемена / пустые аудитории",
+      startHour: 15,
+      outdoorLux: 500,
+      dayCycle: false,
+      occupied: [false, false, false, true],
+      initialDimmer: [100, 100, 100, 80]
+    },
+    evening: {
+      name: "Вечерняя пара (сумерки)",
+      startHour: 19,
+      outdoorLux: 30,
+      dayCycle: false,
+      occupied: [true, false, true, true],
+      initialDimmer: [0, 0, 0, 0]
+    }
+  };
+
+  // === 3. Состояние модели ===
+  const state = {
+    running: false,
+    timerId: null,
+    speedMs: 500,
+    mode: "auto", // "auto" | "manual"
+    presetKey: "normal",
+    minute: 0,
+    startHour: 10,
+    outdoorLux: 600,
+    dayCycle: false,
+    targetMin: 300,
+    targetMax: 500,
+    offDelayMin: 2,
+    firstNormMin: null,
+    totalEnergyKwh: 0,
+    baselineEnergyKwh: 0,
+    totalSwitches: 0,
+    rooms: [],
+    history: [], // для CSV и графиков
+    logs: []
+  };
+
+  // DOM элементы
+  const el = {
+    btnStart: document.getElementById("btnStart"),
+    btnPause: document.getElementById("btnPause"),
+    btnStep: document.getElementById("btnStep"),
+    btnReset: document.getElementById("btnReset"),
+    speedSelect: document.getElementById("speedSelect"),
+    btnStats: document.getElementById("btnStats"),
+    btnCsv: document.getElementById("btnCsv"),
+    kpiTime: document.getElementById("kpiTime"),
+    kpiClock: document.getElementById("kpiClock"),
+    kpiLux: document.getElementById("kpiLux"),
+    kpiLuxBadge: document.getElementById("kpiLuxBadge"),
+    kpiTargetRange: document.getElementById("kpiTargetRange"),
+    kpiPower: document.getElementById("kpiPower"),
+    kpiBasePower: document.getElementById("kpiBasePower"),
+    kpiEnergy: document.getElementById("kpiEnergy"),
+    kpiSavingBadge: document.getElementById("kpiSavingBadge"),
+    kpiBaseEnergy: document.getElementById("kpiBaseEnergy"),
+    kpiNorm: document.getElementById("kpiNorm"),
+    kpiSwitches: document.getElementById("kpiSwitches"),
+    roomsGrid: document.getElementById("roomsGrid"),
+    logBox: document.getElementById("logBox"),
+    logCount: document.getElementById("logCount"),
+    modeAutoBtn: document.getElementById("modeAutoBtn"),
+    modeManualBtn: document.getElementById("modeManualBtn"),
+    modeDesc: document.getElementById("modeDesc"),
+    outdoorSlider: document.getElementById("outdoorSlider"),
+    outdoorVal: document.getElementById("outdoorVal"),
+    dayCycleCheck: document.getElementById("dayCycleCheck"),
+    minLuxInput: document.getElementById("minLuxInput"),
+    maxLuxInput: document.getElementById("maxLuxInput"),
+    delaySlider: document.getElementById("delaySlider"),
+    delayVal: document.getElementById("delayVal"),
+    statsModal: document.getElementById("statsModal"),
+    closeStatsBtn: document.getElementById("closeStatsBtn"),
+    statsSummary: document.getElementById("statsSummary"),
+    statsTableBody: document.getElementById("statsTableBody"),
+    presetList: document.getElementById("presetList")
+  };
+
+  // === 4. Инициализация графиков Chart.js ===
+  let luxChart = null;
+  let powerChart = null;
+
+  const greenZonePlugin = {
+    id: "greenZone",
+    beforeDraw(chart) {
+      if (chart.canvas.id !== "luxChart") return;
+      const { ctx, chartArea, scales } = chart;
+      if (!chartArea || !scales.y) return;
+      const yTop = scales.y.getPixelForValue(state.targetMax);
+      const yBottom = scales.y.getPixelForValue(state.targetMin);
+      const clampedTop = Math.max(chartArea.top, yTop);
+      const clampedBottom = Math.min(chartArea.bottom, yBottom);
+      if (clampedBottom <= clampedTop) return;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(34, 197, 94, 0.14)";
+      ctx.fillRect(chartArea.left, clampedTop, chartArea.width, clampedBottom - clampedTop);
+      ctx.strokeStyle = "rgba(22, 163, 74, 0.45)";
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(chartArea.left, clampedTop);
+      ctx.lineTo(chartArea.right, clampedTop);
+      ctx.moveTo(chartArea.left, clampedBottom);
+      ctx.lineTo(chartArea.right, clampedBottom);
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+
+  function initCharts() {
+    if (typeof Chart === "undefined") return;
+    Chart.register(greenZonePlugin);
+
+    const luxCtx = document.getElementById("luxChart").getContext("2d");
+    luxChart = new Chart(luxCtx, {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: "Ср. освещённость (занятые ауд.), лк",
+            data: [],
+            borderColor: "#2563eb",
+            backgroundColor: "rgba(37, 99, 235, 0.08)",
+            borderWidth: 2.5,
+            tension: 0.25,
+            pointRadius: 0
+          },
+          {
+            label: "Ауд. 101 (у окон), лк",
+            data: [],
+            borderColor: "#f59e0b",
+            borderWidth: 1.5,
+            borderDash: [4, 3],
+            tension: 0.25,
+            pointRadius: 0
+          },
+          {
+            label: "Лекционная 102, лк",
+            data: [],
+            borderColor: "#8b5cf6",
+            borderWidth: 1.5,
+            borderDash: [4, 3],
+            tension: 0.25,
+            pointRadius: 0
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { mode: "index", intersect: false },
+        scales: {
+          x: { title: { display: true, text: "Модельное время (мин)" } },
+          y: { min: 0, suggestedMax: 800, title: { display: true, text: "Освещённость (лк)" } }
+        }
+      }
+    });
+
+    const pwrCtx = document.getElementById("powerChart").getContext("2d");
+    powerChart = new Chart(pwrCtx, {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: "Текущая мощность, кВт",
+            data: [],
+            borderColor: "#16a34a",
+            backgroundColor: "rgba(22, 163, 74, 0.14)",
+            fill: true,
+            borderWidth: 2.5,
+            tension: 0.2,
+            pointRadius: 0
+          },
+          {
+            label: "Без автоматики (100% свет), кВт",
+            data: [],
+            borderColor: "#94a3b8",
+            borderWidth: 1.8,
+            borderDash: [5, 5],
+            tension: 0,
+            pointRadius: 0
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { mode: "index", intersect: false },
+        scales: {
+          x: { title: { display: true, text: "Модельное время (мин)" } },
+          y: { min: 0, max: 3.5, title: { display: true, text: "Мощность (кВт)" } }
+        }
+      }
+    });
+  }
+
+  // === 5. Вспомогательные функции ===
+  function formatClock(totalMinutes) {
+    const minsFromMidnight = state.startHour * 60 + totalMinutes;
+    const h = Math.floor(minsFromMidnight / 60) % 24;
+    const m = minsFromMidnight % 60;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  }
+
+  function addLog(text, type = "info") {
+    state.logs.unshift({ minute: state.minute, text, type });
+    if (state.logs.length > 150) state.logs.pop();
+    renderLogs();
+  }
+
+  function getOccupiedAvgLux() {
+    const occ = state.rooms.filter(r => r.occupied);
+    if (occ.length === 0) {
+      return state.rooms.reduce((s, r) => s + r.lux, 0) / state.rooms.length;
+    }
+    return occ.reduce((s, r) => s + r.lux, 0) / occ.length;
+  }
+
+  function isAllOccupiedInNorm() {
+    const occ = state.rooms.filter(r => r.occupied);
+    if (occ.length === 0) return true;
+    return occ.every(r => r.lux >= state.targetMin && r.lux <= state.targetMax);
+  }
+
+  // === 6. Сброс и загрузка сценария ===
+  function applyPreset(presetKey) {
+    stopSim();
+    state.presetKey = presetKey;
+    const preset = PRESETS[presetKey];
+    state.minute = 0;
+    state.startHour = preset.startHour;
+    state.outdoorLux = preset.outdoorLux;
+    state.dayCycle = preset.dayCycle;
+    state.firstNormMin = null;
+    state.totalEnergyKwh = 0;
+    state.baselineEnergyKwh = 0;
+    state.totalSwitches = 0;
+    state.history = [];
+    state.logs = [];
+
+    el.outdoorSlider.value = state.outdoorLux;
+    el.outdoorVal.textContent = `${state.outdoorLux} лк`;
+    el.dayCycleCheck.checked = state.dayCycle;
+
+    document.querySelectorAll(".preset-btn").forEach(btn => {
+      btn.classList.toggle("active-preset", btn.dataset.preset === presetKey);
+    });
+
+    state.rooms = ROOM_TEMPLATES.map((tpl, idx) => {
+      const dimmer = preset.initialDimmer[idx];
+      const lux = Math.round(state.outdoorLux * tpl.daylightFactor + (dimmer / 100) * tpl.maxLampLux);
+      return {
+        ...tpl,
+        occupied: preset.occupied[idx],
+        dimmer,
+        initialLux: lux,
+        lux,
+        idleMinutes: preset.occupied[idx] ? 0 : state.offDelayMin,
+        activeMinutes: 0,
+        switches: 0,
+        energyKwh: 0
+      };
+    });
+
+    if (isAllOccupiedInNorm() && state.rooms.some(r => r.occupied)) {
+      state.firstNormMin = 0;
+    }
+
+    recordSnapshot();
+    addLog(`Загружен сценарий «${preset.name}». Освещённость на улице: ${state.outdoorLux} лк.`);
+    renderAll();
+  }
+
+  function recordSnapshot() {
+    const avgLux = Math.round(getOccupiedAvgLux());
+    const currentPower = state.rooms.reduce((s, r) => s + (r.dimmer / 100) * r.maxPowerKw, 0);
+    const basePower = state.rooms.reduce((s, r) => s + r.maxPowerKw, 0);
+
+    state.history.push({
+      minute: state.minute,
+      clock: formatClock(state.minute),
+      outdoorLux: Math.round(state.outdoorLux),
+      avgLux,
+      lux101: Math.round(state.rooms[0].lux),
+      lux102: Math.round(state.rooms[1].lux),
+      lux103: Math.round(state.rooms[2].lux),
+      luxHall: Math.round(state.rooms[3].lux),
+      powerKw: Number(currentPower.toFixed(3)),
+      basePowerKw: Number(basePower.toFixed(3)),
+      totalEnergyKwh: Number(state.totalEnergyKwh.toFixed(4))
+    });
+  }
+
+  // === 7. Шаг моделирования (1 модельная минута) ===
+  function stepSimulation() {
+    state.minute += 1;
+
+    // Если включён суточный цикл солнца
+    if (state.dayCycle) {
+      const hourDecimal = ((state.startHour * 60 + state.minute) / 60) % 24;
+      // Простая синусоида дневного света с 6:00 до 21:00
+      if (hourDecimal >= 6 && hourDecimal <= 21) {
+        const phase = ((hourDecimal - 6) / 15) * Math.PI;
+        state.outdoorLux = Math.round(Math.sin(phase) * 1400);
+      } else {
+        state.outdoorLux = 15;
+      }
+      el.outdoorSlider.value = state.outdoorLux;
+      el.outdoorVal.textContent = `${state.outdoorLux} лк`;
+    }
+
+    // Обновление каждого помещения
+    state.rooms.forEach(room => {
+      const prevDimmer = room.dimmer;
+
+      if (state.mode === "auto") {
+        if (!room.occupied) {
+          room.idleMinutes += 1;
+          if (room.idleMinutes >= state.offDelayMin && room.dimmer > 0) {
+            room.dimmer = 0;
+            room.switches += 1;
+            state.totalSwitches += 1;
+            addLog(`${room.name}: людей нет ${state.offDelayMin} мин → светильники выключены.`);
+          }
+        } else {
+          room.idleMinutes = 0;
+          const naturalLux = state.outdoorLux * room.daylightFactor;
+          // Целевая точка внутри зелёной зоны (с небольшим запасом от минимума для экономии)
+          const desiredLux = state.targetMin + (state.targetMax - state.targetMin) * 0.4;
+
+          if (room.lux < state.targetMin || room.lux > state.targetMax) {
+            const neededLampLux = Math.max(0, desiredLux - naturalLux);
+            const targetDimmer = Math.min(100, Math.round((neededLampLux / room.maxLampLux) * 100));
+            // Плавный шаг диммера (до 35% за минуту)
+            const diff = targetDimmer - room.dimmer;
+            const stepChange = Math.abs(diff) > 35 ? Math.sign(diff) * 35 : diff;
+            room.dimmer = Math.max(0, Math.min(100, room.dimmer + stepChange));
+
+            if (prevDimmer === 0 && room.dimmer > 0) {
+              room.switches += 1;
+              state.totalSwitches += 1;
+              addLog(`${room.name}: включено освещение (${room.dimmer}%), т.к. ${Math.round(room.lux)} лк < ${state.targetMin} лк.`);
+            } else if (prevDimmer > 0 && room.dimmer === 0) {
+              room.switches += 1;
+              state.totalSwitches += 1;
+              addLog(`${room.name}: достаточно дневного света (${Math.round(naturalLux)} лк) → лампы выключены.`);
+            }
+          }
+        }
+      }
+
+      // Физика объекта: пересчёт освещённости с инерцией датчика
+      const targetActualLux = state.outdoorLux * room.daylightFactor + (room.dimmer / 100) * room.maxLampLux;
+      room.lux = room.lux + 0.65 * (targetActualLux - room.lux);
+
+      // Учёт времени работы и энергии: E = P * t / 60
+      if (room.dimmer > 0) room.activeMinutes += 1;
+      const roomPower = (room.dimmer / 100) * room.maxPowerKw;
+      const stepEnergy = roomPower / 60;
+      room.energyKwh += stepEnergy;
+      state.totalEnergyKwh += stepEnergy;
+      state.baselineEnergyKwh += room.maxPowerKw / 60;
+    });
+
+    // Проверка первой одновременной нормализации занятых аудиторий
+    if (state.firstNormMin === null && state.rooms.some(r => r.occupied) && isAllOccupiedInNorm()) {
+      state.firstNormMin = state.minute;
+      addLog(`Достигнута нормализация освещённости во всех занятых зонах (${state.minute}-я мин).`);
+    }
+
+    recordSnapshot();
+    pulseLoop();
+    renderAll();
+  }
+
+  function pulseLoop() {
+    const nodes = ["nodeObj", "nodeSens", "nodeCtrl", "nodeAct"];
+    const active = nodes[state.minute % 4];
+    nodes.forEach(id => {
+      document.getElementById(id).classList.toggle("pulse", id === active);
+    });
+  }
+
+  // === 8. Управление запуском ===
+  function startSim() {
+    if (state.running) return;
+    state.running = true;
+    el.btnStart.disabled = true;
+    el.btnPause.disabled = false;
+    state.timerId = setInterval(stepSimulation, state.speedMs);
+  }
+
+  function stopSim() {
+    state.running = false;
+    clearInterval(state.timerId);
+    state.timerId = null;
+    el.btnStart.disabled = false;
+    el.btnPause.disabled = true;
+  }
+
+  // === 9. Отрисовка интерфейса ===
+  function renderAll() {
+    renderKPI();
+    renderRooms();
+    renderCharts();
+  }
+
+  function renderKPI() {
+    el.kpiTime.textContent = `${state.minute} мин`;
+    el.kpiClock.textContent = `Время суток: ${formatClock(state.minute)}`;
+
+    const avgLux = Math.round(getOccupiedAvgLux());
+    el.kpiLux.textContent = `${avgLux} лк`;
+    el.kpiTargetRange.textContent = `Норма: ${state.targetMin}–${state.targetMax} лк`;
+
+    if (avgLux < state.targetMin) {
+      el.kpiLuxBadge.textContent = "Ниже нормы";
+      el.kpiLuxBadge.className = "badge badge-bad";
+    } else if (avgLux > state.targetMax) {
+      el.kpiLuxBadge.textContent = "Избыток света";
+      el.kpiLuxBadge.className = "badge badge-warn";
+    } else {
+      el.kpiLuxBadge.textContent = "В норме";
+      el.kpiLuxBadge.className = "badge badge-ok";
+    }
+
+    const currentPower = state.rooms.reduce((s, r) => s + (r.dimmer / 100) * r.maxPowerKw, 0);
+    const basePower = state.rooms.reduce((s, r) => s + r.maxPowerKw, 0);
+    el.kpiPower.textContent = `${currentPower.toFixed(2)} кВт`;
+    el.kpiBasePower.textContent = `Без автоматики: ${basePower.toFixed(2)} кВт`;
+
+    el.kpiEnergy.textContent = `${state.totalEnergyKwh.toFixed(3)} кВт·ч`;
+    el.kpiBaseEnergy.textContent = `База (100%): ${state.baselineEnergyKwh.toFixed(3)} кВт·ч`;
+
+    const savedPct = state.baselineEnergyKwh > 0
+      ? Math.max(0, Math.round((1 - state.totalEnergyKwh / state.baselineEnergyKwh) * 100))
+      : 0;
+    el.kpiSavingBadge.textContent = `−${savedPct}%`;
+
+    el.kpiNorm.textContent = state.firstNormMin !== null ? `${state.firstNormMin} мин` : "—";
+    el.kpiSwitches.textContent = `Переключений светильников: ${state.totalSwitches}`;
+  }
+
+  function renderRooms() {
+    el.roomsGrid.innerHTML = "";
+    state.rooms.forEach((room, idx) => {
+      const luxRounded = Math.round(room.lux);
+      const power = ((room.dimmer / 100) * room.maxPowerKw).toFixed(2);
+      const glowAlpha = Math.min(0.32, (luxRounded / 700) * 0.28).toFixed(2);
+
+      let statusClass = "unoccupied";
+      let statusLabel = "Свет не требуется";
+      let statusBadge = "badge-neutral";
+
+      if (room.occupied) {
+        if (luxRounded < state.targetMin) {
+          statusClass = "low-lux";
+          statusLabel = "Темно";
+          statusBadge = "badge-bad";
+        } else if (luxRounded > state.targetMax) {
+          statusClass = "high-lux";
+          statusLabel = "Ярко";
+          statusBadge = "badge-warn";
+        } else {
+          statusClass = "in-norm";
+          statusLabel = "Норма";
+          statusBadge = "badge-ok";
+        }
+      }
+
+      const card = document.createElement("div");
+      card.className = `room-card ${statusClass}`;
+      card.style.background = `linear-gradient(180deg, rgba(254, 240, 138, ${glowAlpha}), #ffffff 78%)`;
+
+      card.innerHTML = `
+        <div class="room-top">
+          <div>
+            <div class="room-name">${room.name}</div>
+            <div class="room-meta">${room.type} · макс. ${room.maxPowerKw.toFixed(2)} кВт</div>
+          </div>
+          <button class="occupancy-btn ${room.occupied ? "present" : "empty"}" data-occ="${idx}">
+            ${room.occupied ? "👥 Люди есть" : "🚪 Пусто"}
+          </button>
+        </div>
+
+        <div class="room-metrics">
+          <div>
+            <span class="metric-val">${luxRounded} лк</span>
+            <span class="metric-lbl">Датчик <span class="badge ${statusBadge}">${statusLabel}</span></span>
+          </div>
+          <div>
+            <span class="metric-val">${room.dimmer}%</span>
+            <span class="metric-lbl">Диммер LED</span>
+          </div>
+          <div>
+            <span class="metric-val">${power} кВт</span>
+            <span class="metric-lbl">Мощность</span>
+          </div>
+        </div>
+
+        <div class="dimmer-bar-wrap" title="Яркость светильников">
+          <div class="dimmer-bar" style="width:${room.dimmer}%"></div>
+        </div>
+
+        <div class="manual-room-ctrl ${state.mode === "manual" ? "active" : ""}">
+          <span>Яркость:</span>
+          <input type="range" min="0" max="100" step="5" value="${room.dimmer}" data-dimmer="${idx}" />
+          <strong>${room.dimmer}%</strong>
+        </div>
+      `;
+      el.roomsGrid.appendChild(card);
+    });
+
+    // Обработчики клика по присутствию
+    el.roomsGrid.querySelectorAll("[data-occ]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.occ);
+        const room = state.rooms[idx];
+        room.occupied = !room.occupied;
+        room.idleMinutes = 0;
+        addLog(`${room.name}: датчик присутствия → ${room.occupied ? "вошли люди" : "помещение освободилось"}.`);
+        renderAll();
+      });
+    });
+
+    // Обработчики ручных слайдеров
+    el.roomsGrid.querySelectorAll("[data-dimmer]").forEach(slider => {
+      slider.addEventListener("input", () => {
+        const idx = Number(slider.dataset.dimmer);
+        const room = state.rooms[idx];
+        const newVal = Number(slider.value);
+        if ((room.dimmer === 0 && newVal > 0) || (room.dimmer > 0 && newVal === 0)) {
+          room.switches += 1;
+          state.totalSwitches += 1;
+        }
+        room.dimmer = newVal;
+        renderAll();
+      });
+    });
+  }
+
+  function renderCharts() {
+    if (!luxChart || !powerChart) return;
+    const slice = state.history.slice(-120);
+    const labels = slice.map(p => p.minute);
+
+    luxChart.data.labels = labels;
+    luxChart.data.datasets[0].data = slice.map(p => p.avgLux);
+    luxChart.data.datasets[1].data = slice.map(p => p.lux101);
+    luxChart.data.datasets[2].data = slice.map(p => p.lux102);
+    luxChart.update("none");
+
+    powerChart.data.labels = labels;
+    powerChart.data.datasets[0].data = slice.map(p => p.powerKw);
+    powerChart.data.datasets[1].data = slice.map(p => p.basePowerKw);
+    powerChart.update("none");
+  }
+
+  function renderLogs() {
+    el.logCount.textContent = `Записей: ${state.logs.length}`;
+    el.logBox.innerHTML = state.logs.map(item => `
+      <div class="log-item">
+        <span class="log-time">[${String(item.minute).padStart(3, "0")} м]</span>
+        <span>${item.text}</span>
+      </div>
+    `).join("");
+  }
+
+  // === 10. Статистика и CSV ===
+  function openStats() {
+    const savedKwh = Math.max(0, state.baselineEnergyKwh - state.totalEnergyKwh);
+    const savedPct = state.baselineEnergyKwh > 0
+      ? ((savedKwh / state.baselineEnergyKwh) * 100).toFixed(1)
+      : "0.0";
+
+    el.statsSummary.innerHTML = `
+      <p style="margin:0 0 8px; font-size:14px;">
+        <strong>Сценарий:</strong> ${PRESETS[state.presetKey].name} ·
+        <strong>Режим:</strong> ${state.mode === "auto" ? "Автоматический" : "Ручной"} ·
+        <strong>Длительность:</strong> ${state.minute} мин
+      </p>
+      <p style="margin:0 0 8px; font-size:14px;">
+        <strong>Время первой нормализации:</strong> ${state.firstNormMin !== null ? state.firstNormMin + " мин" : "не достигнута"} ·
+        <strong>Суммарные переключения:</strong> ${state.totalSwitches}
+      </p>
+      <p style="margin:0; font-size:14px;">
+        <strong>Потреблено энергии:</strong> ${state.totalEnergyKwh.toFixed(4)} кВт·ч
+        (без автоматики: ${state.baselineEnergyKwh.toFixed(4)} кВт·ч,
+        экономия: <strong>${savedKwh.toFixed(4)} кВт·ч / ${savedPct}%</strong>)
+      </p>
+    `;
+
+    el.statsTableBody.innerHTML = state.rooms.map(r => `
+      <tr>
+        <td>${r.name}</td>
+        <td>${r.initialLux} лк → ${Math.round(r.lux)} лк</td>
+        <td>${r.occupied ? "Есть люди" : "Пусто"}</td>
+        <td>${r.activeMinutes} мин</td>
+        <td>${r.switches}</td>
+        <td>${r.energyKwh.toFixed(4)}</td>
+      </tr>
+    `).join("");
+
+    el.statsModal.classList.add("open");
+  }
+
+  function exportCSV() {
+    const headers = [
+      "Минута", "Время", "Улица_лк", "Средняя_лк",
+      "Ауд101_лк", "Лекц102_лк", "Комп103_лк", "Коридор_лк",
+      "Мощность_кВт", "Базовая_мощность_кВт", "Накопленная_энергия_кВтч"
+    ];
+    const rows = state.history.map(h => [
+      h.minute, h.clock, h.outdoorLux, h.avgLux,
+      h.lux101, h.lux102, h.lux103, h.luxHall,
+      h.powerKw, h.basePowerKw, h.totalEnergyKwh
+    ].join(";"));
+
+    const csvContent = "\uFEFF" + [headers.join(";"), ...rows].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `lighting_sim_${state.presetKey}_${state.minute}min.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // === 11. События интерфейса ===
+  el.btnStart.addEventListener("click", startSim);
+  el.btnPause.addEventListener("click", stopSim);
+  el.btnStep.addEventListener("click", () => { if (!state.running) stepSimulation(); });
+  el.btnReset.addEventListener("click", () => applyPreset(state.presetKey));
+
+  el.speedSelect.addEventListener("change", () => {
+    state.speedMs = Number(el.speedSelect.value);
+    if (state.running) {
+      stopSim();
+      startSim();
+    }
+  });
+
+  el.modeAutoBtn.addEventListener("click", () => {
+    state.mode = "auto";
+    el.modeAutoBtn.classList.add("selected");
+    el.modeManualBtn.classList.remove("selected");
+    el.modeDesc.textContent = "Контроллер автоматически регулирует яркость светильников по датчикам освещённости и присутствия.";
+    addLog("Переключено в автоматический режим управления.");
+    renderRooms();
+  });
+
+  el.modeManualBtn.addEventListener("click", () => {
+    state.mode = "manual";
+    el.modeManualBtn.classList.add("selected");
+    el.modeAutoBtn.classList.remove("selected");
+    el.modeDesc.textContent = "Ручной режим: управляйте яркостью светильников в каждой аудитории с помощью ползунков.";
+    addLog("Переключено в ручной режим управления оператором.");
+    renderRooms();
+  });
+
+  el.outdoorSlider.addEventListener("input", () => {
+    state.outdoorLux = Number(el.outdoorSlider.value);
+    el.outdoorVal.textContent = `${state.outdoorLux} лк`;
+  });
+
+  el.dayCycleCheck.addEventListener("change", () => {
+    state.dayCycle = el.dayCycleCheck.checked;
+  });
+
+  el.minLuxInput.addEventListener("change", () => {
+    const val = Number(el.minLuxInput.value);
+    if (val >= 50 && val < state.targetMax) {
+      state.targetMin = val;
+      renderAll();
+    } else {
+      el.minLuxInput.value = state.targetMin;
+    }
+  });
+
+  el.maxLuxInput.addEventListener("change", () => {
+    const val = Number(el.maxLuxInput.value);
+    if (val > state.targetMin && val <= 1200) {
+      state.targetMax = val;
+      renderAll();
+    } else {
+      el.maxLuxInput.value = state.targetMax;
+    }
+  });
+
+  el.delaySlider.addEventListener("input", () => {
+    state.offDelayMin = Number(el.delaySlider.value);
+    el.delayVal.textContent = `${state.offDelayMin} мин`;
+  });
+
+  el.presetList.querySelectorAll(".preset-btn").forEach(btn => {
+    btn.addEventListener("click", () => applyPreset(btn.dataset.preset));
+  });
+
+  el.btnStats.addEventListener("click", openStats);
+  el.closeStatsBtn.addEventListener("click", () => el.statsModal.classList.remove("open"));
+  el.statsModal.addEventListener("click", e => {
+    if (e.target === el.statsModal) el.statsModal.classList.remove("open");
+  });
+  el.btnCsv.addEventListener("click", exportCSV);
+
+  // Старт
+  initCharts();
+  applyPreset("normal");
+})();
+</script>
+</body>
+</html>
