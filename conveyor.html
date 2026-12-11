@@ -1,0 +1,1412 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Тема № 5 — Управление производственным конвейером</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f3f6fa;
+      --card: #ffffff;
+      --border: #dce3ec;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #16a34a;
+      --success-bg: #dcfce7;
+      --warn: #d97706;
+      --warn-bg: #fef3c7;
+      --danger: #dc2626;
+      --danger-bg: #fee2e2;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 1420px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .title-block h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    .title-block p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button, select {
+      font: inherit;
+      font-size: 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    button:hover { background: #f8fafc; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: 600; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; border-color: var(--success); font-weight: 600; }
+    .btn-success:hover { background: #15803d; }
+    .btn-danger { background: #fff; color: var(--danger); border-color: #fecaca; }
+    .btn-danger:hover { background: var(--danger-bg); }
+
+    /* KPI Row */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .kpi-value { font-size: 21px; font-weight: 700; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-ok { background: var(--success-bg); color: var(--success); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn); }
+    .badge-bad { background: var(--danger-bg); color: var(--danger); }
+    .badge-neutral { background: #e2e8f0; color: #334155; }
+
+    /* Main Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.65fr 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+
+    .panel-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0 0 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .panel-sub { font-size: 12px; color: var(--muted); font-weight: 400; }
+
+    /* Conveyor Visual */
+    .conveyor-canvas-wrap {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #f8fafc;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    #beltCanvas {
+      display: block;
+      width: 100%;
+      height: 185px;
+    }
+
+    .line-sensors {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    .sensor-tile {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      background: #f8fafc;
+    }
+    .sensor-tile .s-lbl { font-size: 11px; color: var(--muted); }
+    .sensor-tile .s-val { font-size: 15px; font-weight: 700; margin-top: 2px; }
+
+    /* Charts */
+    .charts-wrap { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    .chart-box { position: relative; height: 225px; width: 100%; }
+
+    /* Right Controls */
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .mode-btn {
+      padding: 9px 10px;
+      font-weight: 600;
+      text-align: center;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+    }
+    .mode-btn.selected { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .manual-box {
+      display: none;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+    }
+    .manual-box.active { display: block; }
+
+    .form-group { margin-bottom: 12px; }
+    .form-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+    .form-group input[type="range"] { width: 100%; }
+    .inputs-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .num-input {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font: inherit;
+      font-size: 13px;
+    }
+
+    .preset-list { display: flex; flex-direction: column; gap: 6px; }
+    .preset-btn {
+      text-align: left;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+    .preset-btn.active-preset {
+      border-color: var(--primary);
+      background: #eff6ff;
+      font-weight: 600;
+    }
+
+    .loop-diagram {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      text-align: center;
+      font-size: 11px;
+    }
+    .loop-node {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 4px;
+      transition: 0.2s;
+    }
+    .loop-node.pulse { border-color: var(--primary); background: #eff6ff; }
+    .loop-node strong { display: block; font-size: 12px; margin-bottom: 2px; }
+
+    /* Log */
+    .log-box {
+      max-height: 205px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #f8fafc;
+      font-size: 12px;
+    }
+    .log-item {
+      padding: 6px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      gap: 8px;
+      align-items: baseline;
+    }
+    .log-item:last-child { border-bottom: none; }
+    .log-time {
+      font-family: ui-monospace, monospace;
+      color: var(--muted);
+      min-width: 58px;
+      font-weight: 600;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      max-width: 760px;
+      width: 100%;
+      padding: 20px;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .modal-header h2 { margin: 0; font-size: 18px; }
+
+    table.stats-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 10px;
+    }
+    table.stats-table th, table.stats-table td {
+      border: 1px solid var(--border);
+      padding: 7px 9px;
+      text-align: left;
+    }
+    table.stats-table th { background: #f8fafc; font-weight: 600; }
+
+    @media (max-width: 1050px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .main-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 650px) {
+      .line-sensors { grid-template-columns: repeat(2, 1fr); }
+      .kpi-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <header class="header">
+    <div class="title-block">
+      <h1>Автоматизированная система управления производственным конвейером</h1>
+      <p>Практическое задание · Тема № 5 · Имитационная модель линии с сортировкой брака</p>
+    </div>
+    <div class="controls-bar">
+      <button id="btnStart" class="btn-success">▶ Старт</button>
+      <button id="btnPause" disabled>⏸ Пауза</button>
+      <button id="btnStep">⏭ Шаг (+1 мин)</button>
+      <button id="btnReset" class="btn-danger">↺ Сброс</button>
+      <select id="speedSelect" title="Скорость моделирования">
+        <option value="1000">1× (1 шаг/сек)</option>
+        <option value="500" selected>2× (2 шага/сек)</option>
+        <option value="200">5× (5 шагов/сек)</option>
+        <option value="80">12× (быстро)</option>
+      </select>
+      <button id="btnStats" class="btn-primary">📊 Статистика</button>
+      <button id="btnCsv">⬇ CSV</button>
+    </div>
+  </header>
+
+  <!-- KPI Row -->
+  <section class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Модельное время</div>
+      <div class="kpi-value"><span id="kpiTime">0 мин</span></div>
+      <div class="kpi-sub" id="kpiMotorState">Привод: остановлен</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-label">Выпуск годных изделий</div>
+      <div class="kpi-value">
+        <span id="kpiRate">0 дет/мин</span>
+        <span id="kpiRateBadge" class="badge badge-neutral">—</span>
+      </div>
+      <div class="kpi-sub" id="kpiTargetRange">Норма: 20–35 дет/мин</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-label">Счётчик продукции</div>
+      <div class="kpi-value"><span id="kpiGoodTotal">0 шт.</span></div>
+      <div class="kpi-sub" id="kpiDefectTotal">Брак отсеян: 0 · Пропущено: 0</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-label">Энергия и мощность</div>
+      <div class="kpi-value"><span id="kpiEnergy">0.000 кВт·ч</span></div>
+      <div class="kpi-sub" id="kpiPower">Текущая мощность: 0.00 кВт</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-label">Первая нормализация</div>
+      <div class="kpi-value"><span id="kpiNorm">—</span></div>
+      <div class="kpi-sub" id="kpiSwitches">Переключений привода/реле: 0</div>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <div class="main-grid">
+
+    <!-- Left Column -->
+    <div>
+      <div class="panel">
+        <div class="panel-title">
+          <span>Мнемосхема производственной линии</span>
+          <span class="panel-sub">Зелёная деталь — годная · Красная — брак (отбраковка толкателем)</span>
+        </div>
+
+        <div class="conveyor-canvas-wrap">
+          <canvas id="beltCanvas"></canvas>
+        </div>
+
+        <div class="line-sensors">
+          <div class="sensor-tile">
+            <div class="s-lbl">Скорость привода</div>
+            <div class="s-val" id="sensSpeed">0% (0 м/мин)</div>
+          </div>
+          <div class="sensor-tile">
+            <div class="s-lbl">Выходной буфер (затор)</div>
+            <div class="s-val" id="sensBuffer">0%</div>
+          </div>
+          <div class="sensor-tile">
+            <div class="s-lbl">Температура двигателя</div>
+            <div class="s-val" id="sensTemp">28.0 °C</div>
+          </div>
+          <div class="sensor-tile">
+            <div class="s-lbl">Сортировщик брака</div>
+            <div class="s-val" id="sensSorter">АВТО (ВКЛ)</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>Графики работы конвейера</span>
+          <span class="panel-sub">Зелёная зона — целевой диапазон производительности</span>
+        </div>
+        <div class="charts-wrap">
+          <div class="chart-box">
+            <canvas id="rateChart"></canvas>
+          </div>
+          <div class="chart-box">
+            <canvas id="healthChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>Журнал событий контроллера и датчиков</span>
+          <span class="panel-sub" id="logCount">Записей: 0</span>
+        </div>
+        <div class="log-box" id="logBox"></div>
+      </div>
+    </div>
+
+    <!-- Right Column -->
+    <div>
+      <div class="panel">
+        <div class="panel-title"><span>Режим управления</span></div>
+        <div class="mode-switch">
+          <button id="modeAutoBtn" class="mode-btn selected">🤖 Автоматический</button>
+          <button id="modeManualBtn" class="mode-btn">🖐 Ручной</button>
+        </div>
+        <p id="modeDesc" style="margin:0; font-size:12px; color:var(--muted);">
+          Контроллер регулирует частоту привода для удержания выпуска в норме, останавливает ленту при заторе и отсеивает брак.
+        </p>
+
+        <div class="manual-box" id="manualBox">
+          <div class="form-group">
+            <div class="form-row">
+              <label for="manualSpeedSlider">Скорость привода (вручную):</label>
+              <strong id="manualSpeedVal">70%</strong>
+            </div>
+            <input type="range" id="manualSpeedSlider" min="0" max="100" step="5" value="70" />
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label style="display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer;">
+              <input type="checkbox" id="manualSorterCheck" checked />
+              Толкатель-сортировщик брака включён
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>Сценарии экспериментов</span>
+          <span class="panel-sub">Сброс и старт с новых условий</span>
+        </div>
+        <div class="preset-list" id="presetList">
+          <button class="preset-btn active-preset" data-preset="normal">
+            <span>1. Штатная работа линии</span>
+            <span class="badge badge-ok">Брак 5%</span>
+          </button>
+          <button class="preset-btn" data-preset="jam">
+            <span>2. Затор на выходе линии</span>
+            <span class="badge badge-bad">Буфер 92%</span>
+          </button>
+          <button class="preset-btn" data-preset="defects">
+            <span>3. Высокий процент брака</span>
+            <span class="badge badge-warn">Брак 30%</span>
+          </button>
+          <button class="preset-btn" data-preset="cold">
+            <span>4. Холодный старт (остановка)</span>
+            <span class="badge badge-neutral">Скорость 0%</span>
+          </button>
+          <button class="preset-btn" data-preset="overheat">
+            <span>5. Перегрев двигателя привода</span>
+            <span class="badge badge-bad">83 °C</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span>Параметры линии и порогов</span></div>
+
+        <div class="inputs-2col form-group">
+          <div>
+            <div class="form-row"><label for="minRateInput">Мин. выпуск (дет/м)</label></div>
+            <input type="number" id="minRateInput" class="num-input" value="20" min="5" max="30" step="1" />
+          </div>
+          <div>
+            <div class="form-row"><label for="maxRateInput">Макс. выпуск (дет/м)</label></div>
+            <input type="number" id="maxRateInput" class="num-input" value="35" min="25" max="50" step="1" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="form-row">
+            <label for="defectSlider">Доля бракованных заготовок:</label>
+            <strong id="defectVal">5%</strong>
+          </div>
+          <input type="range" id="defectSlider" min="0" max="45" step="5" value="5" />
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+          <div class="form-row">
+            <label for="clearSlider">Пропускная способность выхода:</label>
+            <strong id="clearVal">34 дет/мин</strong>
+          </div>
+          <input type="range" id="clearSlider" min="10" max="45" step="2" value="34" />
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span>Контур обратной связи</span></div>
+        <div class="loop-diagram">
+          <div class="loop-node" id="nodeObj"><strong>1. Объект</strong>Лента и буфер</div>
+          <div class="loop-node" id="nodeSens"><strong>2. Датчики</strong>Скорость, брак, °C</div>
+          <div class="loop-node" id="nodeCtrl"><strong>3. Контроллер</strong>ПЛК / Частотник</div>
+          <div class="loop-node" id="nodeAct"><strong>4. Приводы</strong>Мотор и толкатель</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Statistics Modal -->
+<div class="modal-backdrop" id="statsModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Итоговая статистика работы конвейера</h2>
+      <button id="closeStatsBtn">✕ Закрыть</button>
+    </div>
+    <div id="statsSummary"></div>
+    <table class="stats-table">
+      <thead>
+        <tr>
+          <th>Показатель</th>
+          <th>Начальное значение</th>
+          <th>Текущее / Итоговое</th>
+        </tr>
+      </thead>
+      <tbody id="statsTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+(() => {
+  // === 1. Сценарии ===
+  const PRESETS = {
+    normal: {
+      name: "Штатная работа линии",
+      motorSpeed: 70,
+      bufferPct: 25,
+      motorTemp: 44,
+      defectRate: 5,
+      downstreamCap: 36,
+      sorterEnabled: true
+    },
+    jam: {
+      name: "Затор на выходе линии",
+      motorSpeed: 95,
+      bufferPct: 92,
+      motorTemp: 58,
+      defectRate: 5,
+      downstreamCap: 34,
+      sorterEnabled: true
+    },
+    defects: {
+      name: "Высокий процент брака",
+      motorSpeed: 85,
+      bufferPct: 30,
+      motorTemp: 48,
+      defectRate: 30,
+      downstreamCap: 36,
+      sorterEnabled: true
+    },
+    cold: {
+      name: "Холодный старт (линия остановлена)",
+      motorSpeed: 0,
+      bufferPct: 10,
+      motorTemp: 24,
+      defectRate: 5,
+      downstreamCap: 36,
+      sorterEnabled: true
+    },
+    overheat: {
+      name: "Перегрев двигателя привода",
+      motorSpeed: 100,
+      bufferPct: 45,
+      motorTemp: 83,
+      defectRate: 10,
+      downstreamCap: 36,
+      sorterEnabled: true
+    }
+  };
+
+  // === 2. Состояние модели ===
+  const state = {
+    running: false,
+    timerId: null,
+    speedMs: 500,
+    mode: "auto", // "auto" | "manual"
+    presetKey: "normal",
+    minute: 0,
+    targetMin: 20,
+    targetMax: 35,
+    motorSpeed: 70, // 0..100%
+    initialMotorSpeed: 70,
+    bufferPct: 25,
+    initialBufferPct: 25,
+    motorTemp: 44,
+    initialMotorTemp: 44,
+    defectRate: 5, // %
+    downstreamCap: 36, // дет/мин
+    sorterEnabled: true,
+    jamLock: false,
+    coolLock: false,
+    goodRate: 0,
+    initialGoodRate: 0,
+    goodTotal: 0,
+    rejectedTotal: 0,
+    missedDefectTotal: 0,
+    energyKwh: 0,
+    switches: 0,
+    firstNormMin: null,
+    motorRunMinutes: 0,
+    history: [],
+    logs: []
+  };
+
+  const el = {
+    btnStart: document.getElementById("btnStart"),
+    btnPause: document.getElementById("btnPause"),
+    btnStep: document.getElementById("btnStep"),
+    btnReset: document.getElementById("btnReset"),
+    speedSelect: document.getElementById("speedSelect"),
+    btnStats: document.getElementById("btnStats"),
+    btnCsv: document.getElementById("btnCsv"),
+    kpiTime: document.getElementById("kpiTime"),
+    kpiMotorState: document.getElementById("kpiMotorState"),
+    kpiRate: document.getElementById("kpiRate"),
+    kpiRateBadge: document.getElementById("kpiRateBadge"),
+    kpiTargetRange: document.getElementById("kpiTargetRange"),
+    kpiGoodTotal: document.getElementById("kpiGoodTotal"),
+    kpiDefectTotal: document.getElementById("kpiDefectTotal"),
+    kpiEnergy: document.getElementById("kpiEnergy"),
+    kpiPower: document.getElementById("kpiPower"),
+    kpiNorm: document.getElementById("kpiNorm"),
+    kpiSwitches: document.getElementById("kpiSwitches"),
+    sensSpeed: document.getElementById("sensSpeed"),
+    sensBuffer: document.getElementById("sensBuffer"),
+    sensTemp: document.getElementById("sensTemp"),
+    sensSorter: document.getElementById("sensSorter"),
+    logBox: document.getElementById("logBox"),
+    logCount: document.getElementById("logCount"),
+    modeAutoBtn: document.getElementById("modeAutoBtn"),
+    modeManualBtn: document.getElementById("modeManualBtn"),
+    modeDesc: document.getElementById("modeDesc"),
+    manualBox: document.getElementById("manualBox"),
+    manualSpeedSlider: document.getElementById("manualSpeedSlider"),
+    manualSpeedVal: document.getElementById("manualSpeedVal"),
+    manualSorterCheck: document.getElementById("manualSorterCheck"),
+    minRateInput: document.getElementById("minRateInput"),
+    maxRateInput: document.getElementById("maxRateInput"),
+    defectSlider: document.getElementById("defectSlider"),
+    defectVal: document.getElementById("defectVal"),
+    clearSlider: document.getElementById("clearSlider"),
+    clearVal: document.getElementById("clearVal"),
+    presetList: document.getElementById("presetList"),
+    statsModal: document.getElementById("statsModal"),
+    closeStatsBtn: document.getElementById("closeStatsBtn"),
+    statsSummary: document.getElementById("statsSummary"),
+    statsTableBody: document.getElementById("statsTableBody"),
+    beltCanvas: document.getElementById("beltCanvas")
+  };
+
+  // === 3. Графики Chart.js ===
+  let rateChart = null;
+  let healthChart = null;
+
+  const greenZonePlugin = {
+    id: "greenZoneConveyor",
+    beforeDraw(chart) {
+      if (chart.canvas.id !== "rateChart") return;
+      const { ctx, chartArea, scales } = chart;
+      if (!chartArea || !scales.y) return;
+      const yTop = scales.y.getPixelForValue(state.targetMax);
+      const yBottom = scales.y.getPixelForValue(state.targetMin);
+      const clampedTop = Math.max(chartArea.top, yTop);
+      const clampedBottom = Math.min(chartArea.bottom, yBottom);
+      if (clampedBottom <= clampedTop) return;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(34, 197, 94, 0.14)";
+      ctx.fillRect(chartArea.left, clampedTop, chartArea.width, clampedBottom - clampedTop);
+      ctx.strokeStyle = "rgba(22, 163, 74, 0.5)";
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(chartArea.left, clampedTop);
+      ctx.lineTo(chartArea.right, clampedTop);
+      ctx.moveTo(chartArea.left, clampedBottom);
+      ctx.lineTo(chartArea.right, clampedBottom);
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+
+  function initCharts() {
+    if (typeof Chart === "undefined") return;
+    Chart.register(greenZonePlugin);
+
+    rateChart = new Chart(document.getElementById("rateChart").getContext("2d"), {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: "Выпуск годных, дет/мин",
+            data: [],
+            borderColor: "#2563eb",
+            backgroundColor: "rgba(37, 99, 235, 0.1)",
+            fill: true,
+            borderWidth: 2.5,
+            tension: 0.25,
+            pointRadius: 0
+          },
+          {
+            label: "Скорость привода, %",
+            data: [],
+            borderColor: "#8b5cf6",
+            borderWidth: 1.6,
+            borderDash: [4, 4],
+            tension: 0.2,
+            pointRadius: 0
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { mode: "index", intersect: false },
+        scales: {
+          x: { title: { display: true, text: "Модельное время (мин)" } },
+          y: { min: 0, suggestedMax: 100, title: { display: true, text: "дет/мин | %" } }
+        }
+      }
+    });
+
+    healthChart = new Chart(document.getElementById("healthChart").getContext("2d"), {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: "Заполнение буфера (затор), %",
+            data: [],
+            borderColor: "#f59e0b",
+            backgroundColor: "rgba(245, 158, 11, 0.12)",
+            fill: true,
+            borderWidth: 2.2,
+            tension: 0.25,
+            pointRadius: 0
+          },
+          {
+            label: "Температура двигателя, °C",
+            data: [],
+            borderColor: "#dc2626",
+            borderWidth: 2.2,
+            tension: 0.25,
+            pointRadius: 0
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { mode: "index", intersect: false },
+        scales: {
+          x: { title: { display: true, text: "Модельное время (мин)" } },
+          y: { min: 0, max: 105, title: { display: true, text: "% | °C" } }
+        }
+      }
+    });
+  }
+
+  // === 4. Визуальная анимация конвейера (Canvas) ===
+  const beltItems = [];
+  let beltOffset = 0;
+  let spawnAcc = 0;
+  let pusherFlash = 0;
+
+  function initBeltVisual() {
+    beltItems.length = 0;
+    for (let x = 40; x < 680; x += 65) {
+      beltItems.push({
+        x,
+        yOffset: 0,
+        isDefect: Math.random() * 100 < state.defectRate,
+        rejected: false
+      });
+    }
+  }
+
+  function animateBelt() {
+    const canvas = el.beltCanvas;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width > 0 && canvas.width !== Math.floor(rect.width)) {
+      canvas.width = Math.floor(rect.width);
+      canvas.height = 185;
+    }
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const speedPx = state.running ? (state.motorSpeed / 100) * 3.2 : 0;
+    beltOffset = (beltOffset + speedPx) % 36;
+
+    // Фон цеха
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(0, 0, w, h);
+
+    // Зона сканера качества
+    const scannerX = w * 0.48;
+    const pusherX = w * 0.64;
+    const bufferX = w * 0.85;
+
+    // Накопительный буфер справа
+    const bufW = w - bufferX - 14;
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(bufferX, 34, bufW, 96);
+    ctx.strokeStyle = "#94a3b8";
+    ctx.strokeRect(bufferX, 34, bufW, 96);
+    const fillH = (state.bufferPct / 100) * 94;
+    ctx.fillStyle = state.bufferPct >= 80 ? "#ef4444" : (state.bufferPct >= 55 ? "#f59e0b" : "#22c55e");
+    ctx.fillRect(bufferX + 2, 34 + 95 - fillH, bufW - 4, fillH);
+    ctx.fillStyle = "#1e293b";
+    ctx.font = "bold 11px Segoe UI, sans-serif";
+    ctx.fillText(`Буфер ${Math.round(state.bufferPct)}%`, bufferX + 6, 26);
+
+    // Лоток брака внизу
+    ctx.fillStyle = "#fee2e2";
+    ctx.strokeStyle = "#fca5a5";
+    ctx.fillRect(pusherX - 28, 138, 76, 36);
+    ctx.strokeRect(pusherX - 28, 138, 76, 36);
+    ctx.fillStyle = "#991b1b";
+    ctx.font = "11px Segoe UI, sans-serif";
+    ctx.fillText("Лоток брака", pusherX - 22, 160);
+
+    // Полотно конвейера
+    const beltEnd = bufferX - 10;
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(16, 86, beltEnd - 16, 26);
+    ctx.fillStyle = "#475569";
+    for (let x = 16 + beltOffset; x < beltEnd - 12; x += 36) {
+      ctx.fillRect(x, 88, 14, 22);
+    }
+
+    // Ролики
+    ctx.fillStyle = "#64748b";
+    ctx.beginPath();
+    ctx.arc(24, 99, 13, 0, Math.PI * 2);
+    ctx.arc(beltEnd - 8, 99, 13, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Оптический датчик
+    ctx.strokeStyle = "#2563eb";
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(scannerX, 24);
+    ctx.lineTo(scannerX, 86);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#2563eb";
+    ctx.fillRect(scannerX - 18, 14, 36, 14);
+    ctx.fillStyle = "#fff";
+    ctx.font = "10px Segoe UI, sans-serif";
+    ctx.fillText("Датчик", scannerX - 16, 25);
+
+    // Толкатель
+    if (pusherFlash > 0) pusherFlash -= 1;
+    ctx.fillStyle = state.sorterEnabled ? "#0f172a" : "#94a3b8";
+    ctx.fillRect(pusherX - 10, 32, 20, pusherFlash > 0 ? 52 : 20);
+    ctx.fillStyle = "#475569";
+    ctx.fillText("Сброс", pusherX - 16, 24);
+
+    // Движение деталей
+    if (state.running && state.motorSpeed > 0) {
+      spawnAcc += speedPx;
+      if (spawnAcc >= 56) {
+        spawnAcc = 0;
+        beltItems.push({
+          x: 20,
+          yOffset: 0,
+          isDefect: Math.random() * 100 < state.defectRate,
+          rejected: false
+        });
+      }
+    }
+
+    for (let i = beltItems.length - 1; i >= 0; i--) {
+      const it = beltItems[i];
+      if (!it.rejected) {
+        it.x += speedPx;
+        if (state.sorterEnabled && it.isDefect && it.x >= pusherX - 6 && it.x <= pusherX + 12) {
+          it.rejected = true;
+          pusherFlash = 10;
+        }
+      } else {
+        it.yOffset += 3.5;
+      }
+
+      // Рисуем коробку
+      ctx.fillStyle = it.isDefect ? "#ef4444" : "#22c55e";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1;
+      ctx.fillRect(it.x, 64 + it.yOffset, 22, 20);
+      ctx.strokeRect(it.x, 64 + it.yOffset, 22, 20);
+
+      if (it.x > beltEnd - 18 || it.yOffset > 78) {
+        beltItems.splice(i, 1);
+      }
+    }
+
+    requestAnimationFrame(animateBelt);
+  }
+
+  // === 5. Вспомогательные функции ===
+  function addLog(text) {
+    state.logs.unshift({ minute: state.minute, text });
+    if (state.logs.length > 150) state.logs.pop();
+    renderLogs();
+  }
+
+  function calcPowerKw() {
+    if (state.motorSpeed === 0) return 0.15;
+    return 0.45 + (state.motorSpeed / 100) * 2.55 + (state.sorterEnabled ? 0.20 : 0);
+  }
+
+  function calcGoodRate(speedPct) {
+    const rawRate = (speedPct / 100) * 44;
+    const goodShare = (100 - state.defectRate) / 100;
+    return rawRate * goodShare;
+  }
+
+  function isLineNormalized() {
+    return (
+      state.goodRate >= state.targetMin &&
+      state.goodRate <= state.targetMax &&
+      state.bufferPct < 80 &&
+      state.motorTemp < 78
+    );
+  }
+
+  // === 6. Сброс и применение сценария ===
+  function applyPreset(presetKey) {
+    stopSim();
+    state.presetKey = presetKey;
+    const p = PRESETS[presetKey];
+
+    state.minute = 0;
+    state.motorSpeed = p.motorSpeed;
+    state.initialMotorSpeed = p.motorSpeed;
+    state.bufferPct = p.bufferPct;
+    state.initialBufferPct = p.bufferPct;
+    state.motorTemp = p.motorTemp;
+    state.initialMotorTemp = p.motorTemp;
+    state.defectRate = p.defectRate;
+    state.downstreamCap = p.downstreamCap;
+    state.sorterEnabled = p.sorterEnabled;
+    state.jamLock = p.bufferPct >= 85;
+    state.coolLock = p.motorTemp >= 80;
+    state.goodRate = Math.round(calcGoodRate(state.motorSpeed));
+    state.initialGoodRate = state.goodRate;
+
+    state.goodTotal = 0;
+    state.rejectedTotal = 0;
+    state.missedDefectTotal = 0;
+    state.energyKwh = 0;
+    state.switches = 0;
+    state.motorRunMinutes = 0;
+    state.firstNormMin = isLineNormalized() ? 0 : null;
+    state.history = [];
+    state.logs = [];
+
+    el.defectSlider.value = state.defectRate;
+    el.defectVal.textContent = `${state.defectRate}%`;
+    el.clearSlider.value = state.downstreamCap;
+    el.clearVal.textContent = `${state.downstreamCap} дет/мин`;
+    el.manualSpeedSlider.value = state.motorSpeed;
+    el.manualSpeedVal.textContent = `${state.motorSpeed}%`;
+    el.manualSorterCheck.checked = state.sorterEnabled;
+
+    document.querySelectorAll(".preset-btn").forEach(btn => {
+      btn.classList.toggle("active-preset", btn.dataset.preset === presetKey);
+    });
+
+    initBeltVisual();
+    recordSnapshot();
+    addLog(`Загружен сценарий «${p.name}». Скорость: ${state.motorSpeed}%, буфер: ${state.bufferPct}%, темп.: ${state.motorTemp} °C.`);
+    renderAll();
+  }
+
+  function recordSnapshot() {
+    state.history.push({
+      minute: state.minute,
+      goodRate: Number(state.goodRate.toFixed(1)),
+      motorSpeed: state.motorSpeed,
+      bufferPct: Number(state.bufferPct.toFixed(1)),
+      motorTemp: Number(state.motorTemp.toFixed(1)),
+      powerKw: Number(calcPowerKw().toFixed(2)),
+      energyKwh: Number(state.energyKwh.toFixed(4))
+    });
+  }
+
+  // === 7. Шаг моделирования (1 модельная минута) ===
+  function stepSimulation() {
+    state.minute += 1;
+    const prevSpeed = state.motorSpeed;
+
+    // 1. Логика контроллера в автоматическом режиме
+    if (state.mode === "auto") {
+      if (!state.sorterEnabled) {
+        state.sorterEnabled = true;
+        state.switches += 1;
+        addLog("Автоконтроллер включил толкатель-сортировщик брака.");
+      }
+
+      // Проверка затора
+      if (state.bufferPct >= 82 && !state.jamLock) {
+        state.jamLock = true;
+        state.motorSpeed = 0;
+        state.switches += 1;
+        addLog(`ДАТЧИК ЗАТОРА: буфер ${Math.round(state.bufferPct)}% → конвейер остановлен для разгрузки.`);
+      } else if (state.jamLock && state.bufferPct <= 42) {
+        state.jamLock = false;
+        addLog(`Затор устранен (буфер ${Math.round(state.bufferPct)}%) → разрешение на запуск привода.`);
+      }
+
+      // Проверка перегрева двигателя
+      if (state.motorTemp >= 78 && !state.coolLock) {
+        state.coolLock = true;
+        state.motorSpeed = 25;
+        state.switches += 1;
+        addLog(`ПЕРЕГРЕВ ПРИВОДА (${state.motorTemp.toFixed(1)} °C) → скорость снижена до 25% для охлаждения.`);
+      } else if (state.coolLock && state.motorTemp <= 64) {
+        state.coolLock = false;
+        addLog(`Двигатель остыл (${state.motorTemp.toFixed(1)} °C) → снятие ограничения по температуре.`);
+      }
+
+      // Регулирование целевого выпуска, если нет блокировок
+      if (state.jamLock) {
+        state.motorSpeed = 0;
+      } else if (state.coolLock) {
+        state.motorSpeed = 25;
+      } else {
+        const currentEstRate = calcGoodRate(state.motorSpeed);
+        const desiredRate = (state.targetMin + state.targetMax) / 2;
+        if (currentEstRate < state.targetMin || currentEstRate > state.targetMax) {
+          const goodShare = Math.max(0.4, (100 - state.defectRate) / 100);
+          const neededSpeed = Math.min(100, Math.round((desiredRate / (44 * goodShare)) * 100));
+          const diff = neededSpeed - state.motorSpeed;
+          const stepDelta = Math.abs(diff) > 25 ? Math.sign(diff) * 25 : diff;
+          state.motorSpeed = Math.max(0, Math.min(100, state.motorSpeed + stepDelta));
+
+          if (prevSpeed === 0 && state.motorSpeed > 0) {
+            state.switches += 1;
+            addLog(`Запуск привода (${state.motorSpeed}%) для выхода в целевой диапазон ${state.targetMin}–${state.targetMax} дет/мин.`);
+          } else if (prevSpeed !== state.motorSpeed) {
+            addLog(`Коррекция скорости привода: ${prevSpeed}% → ${state.motorSpeed}% (выпуск ${Math.round(currentEstRate)} дет/мин).`);
+          }
+        }
+      }
+    }
+
+    // 2. Обновление физического состояния объекта
+    const rawRate = (state.motorSpeed / 100) * 44;
+    const defectsCount = rawRate * (state.defectRate / 100);
+    const goodCount = rawRate - defectsCount;
+
+    if (state.sorterEnabled) {
+      state.rejectedTotal += defectsCount;
+      state.goodRate = goodCount;
+    } else {
+      state.missedDefectTotal += defectsCount;
+      state.goodRate = rawRate; // брак уходит в общий поток при выкл. сортировщике
+    }
+
+    state.goodTotal += goodCount;
+
+    // Буфер: разница между потоком с ленты и пропускной способностью выхода
+    const streamToExit = state.sorterEnabled ? goodCount : rawRate;
+    const bufferDelta = (streamToExit - state.downstreamCap) * 1.6;
+    if (state.motorSpeed === 0) {
+      state.bufferPct = Math.max(0, state.bufferPct - 18);
+    } else {
+      state.bufferPct = Math.max(0, Math.min(100, state.bufferPct + bufferDelta));
+    }
+
+    // Температура двигателя
+    const targetTemp = 26 + (state.motorSpeed / 100) * 46 + (state.bufferPct > 75 ? 14 : 0);
+    state.motorTemp = state.motorTemp + 0.25 * (targetTemp - state.motorTemp);
+
+    // Энергия
+    if (state.motorSpeed > 0) state.motorRunMinutes += 1;
+    const pKw = calcPowerKw();
+    state.energyKwh += pKw / 60;
+
+    // Проверка первой нормализации
+    if (state.firstNormMin === null && isLineNormalized()) {
+      state.firstNormMin = state.minute;
+      addLog(`Линия вышла в штатный режим (норма на ${state.minute}-й минуте).`);
+    }
+
+    recordSnapshot();
+    pulseLoop();
+    renderAll();
+  }
+
+  function pulseLoop() {
+    const nodes = ["nodeObj", "nodeSens", "nodeCtrl", "nodeAct"];
+    const active = nodes[state.minute % 4];
+    nodes.forEach(id => {
+      document.getElementById(id).classList.toggle("pulse", id === active);
+    });
+  }
+
+  // === 8. Запуск и пауза ===
+  function startSim() {
+    if (state.running) return;
+    state.running = true;
+    el.btnStart.disabled = true;
+    el.btnPause.disabled = false;
+    state.timerId = setInterval(stepSimulation, state.speedMs);
+  }
+
+  function stopSim() {
+    state.running = false;
+    clearInterval(state.timerId);
+    state.timerId = null;
+    el.btnStart.disabled = false;
+    el.btnPause.disabled = true;
+  }
+
+  // === 9. Отрисовка интерфейса ===
+  function renderAll() {
+    renderKPI();
+    renderSensors();
+    renderCharts();
+  }
+
+  function renderKPI() {
+    el.kpiTime.textContent = `${state.minute} мин`;
+    el.kpiMotorState.textContent = state.motorSpeed === 0
+      ? "Привод: остановлен"
+      : `Привод: работает (${state.motorSpeed}%)`;
+
+    const rateRounded = Math.round(state.goodRate);
+    el.kpiRate.textContent = `${rateRounded} дет/мин`;
+    el.kpiTargetRange.textContent = `Норма: ${state.targetMin}–${state.targetMax} дет/мин`;
+
+    if (state.bufferPct >= 80) {
+      el.kpiRateBadge.textContent = "Затор";
+      el.kpiRateBadge.className = "badge badge-bad";
+    } else if (rateRounded < state.targetMin) {
+      el.kpiRateBadge.textContent = "Ниже нормы";
+      el.kpiRateBadge.className = "badge badge-warn";
+    } else if (rateRounded > state.targetMax) {
+      el.kpiRateBadge.textContent = "Превышение";
+      el.kpiRateBadge.className = "badge badge-warn";
+    } else {
+      el.kpiRateBadge.textContent = "В норме";
+      el.kpiRateBadge.className = "badge badge-ok";
+    }
+
+    el.kpiGoodTotal.textContent = `${Math.round(state.goodTotal)} шт.`;
+    el.kpiDefectTotal.textContent = `Брак отсеян: ${Math.round(state.rejectedTotal)} · Пропущено: ${Math.round(state.missedDefectTotal)}`;
+
+    el.kpiEnergy.textContent = `${state.energyKwh.toFixed(3)} кВт·ч`;
+    el.kpiPower.textContent = `Текущая мощность: ${calcPowerKw().toFixed(2)} кВт`;
+
+    el.kpiNorm.textContent = state.firstNormMin !== null ? `${state.firstNormMin} мин` : "—";
+    el.kpiSwitches.textContent = `Переключений привода/реле: ${state.switches}`;
+  }
+
+  function renderSensors() {
+    const metersPerMin = ((state.motorSpeed / 100) * 18).toFixed(1);
+    el.sensSpeed.textContent = `${state.motorSpeed}% (${metersPerMin} м/мин)`;
+    el.sensBuffer.textContent = `${Math.round(state.bufferPct)}%` + (state.bufferPct >= 80 ? " ⚠ ЗАТОР" : "");
+    el.sensTemp.textContent = `${state.motorTemp.toFixed(1)} °C` + (state.motorTemp >= 78 ? " 🔥 ПЕРЕГРЕВ" : "");
+    el.sensSorter.textContent = `${state.mode === "auto" ? "АВТО" : "РУЧН."} (${state.sorterEnabled ? "ВКЛ" : "ОТКЛ"})`;
+  }
+
+  function renderCharts() {
+    if (!rateChart || !healthChart) return;
+    const slice = state.history.slice(-120);
+    const labels = slice.map(p => p.minute);
+
+    rateChart.data.labels = labels;
+    rateChart.data.datasets[0].data = slice.map(p => p.goodRate);
+    rateChart.data.datasets[1].data = slice.map(p => p.motorSpeed);
+    rateChart.update("none");
+
+    healthChart.data.labels = labels;
+    healthChart.data.datasets[0].data = slice.map(p => p.bufferPct);
+    healthChart.data.datasets[1].data = slice.map(p => p.motorTemp);
+    healthChart.update("none");
+  }
+
+  function renderLogs() {
+    el.logCount.textContent = `Записей: ${state.logs.length}`;
+    el.logBox.innerHTML = state.logs.map(item => `
+      <div class="log-item">
+        <span class="log-time">[${String(item.minute).padStart(3, "0")} м]</span>
+        <span>${item.text}</span>
+      </div>
+    `).join("");
+  }
+
+  // === 10. Статистика и CSV ===
+  function openStats() {
+    el.statsSummary.innerHTML = `
+      <p style="margin:0 0 8px; font-size:14px;">
+        <strong>Сценарий:</strong> ${PRESETS[state.presetKey].name} ·
+        <strong>Режим:</strong> ${state.mode === "auto" ? "Автоматический" : "Ручной"} ·
+        <strong>Длительность:</strong> ${state.minute} мин
+      </p>
+      <p style="margin:0; font-size:14px;">
+        <strong>Время первой нормализации:</strong> ${state.firstNormMin !== null ? state.firstNormMin + " мин" : "не достигнута"} ·
+        <strong>Работа привода:</strong> ${state.motorRunMinutes} мин ·
+        <strong>Переключений:</strong> ${state.switches}
+      </p>
+    `;
+
+    const rows = [
+      ["Скорость привода", `${state.initialMotorSpeed}%`, `${state.motorSpeed}%`],
+      ["Производительность (годные)", `${state.initialGoodRate} дет/мин`, `${Math.round(state.goodRate)} дет/мин`],
+      ["Заполнение выходного буфера", `${state.initialBufferPct}%`, `${Math.round(state.bufferPct)}%`],
+      ["Температура двигателя", `${state.initialMotorTemp.toFixed(1)} °C`, `${state.motorTemp.toFixed(1)} °C`],
+      ["Выпущено годных изделий", "0 шт.", `${Math.round(state.goodTotal)} шт.`],
+      ["Отсеяно / пропущено брака", "0 / 0 шт.", `${Math.round(state.rejectedTotal)} / ${Math.round(state.missedDefectTotal)} шт.`],
+      ["Расход электроэнергии", "0.000 кВт·ч", `${state.energyKwh.toFixed(4)} кВт·ч`]
+    ];
+
+    el.statsTableBody.innerHTML = rows.map(r => `
+      <tr>
+        <td>${r[0]}</td>
+        <td>${r[1]}</td>
+        <td><strong>${r[2]}</strong></td>
+      </tr>
+    `).join("");
+
+    el.statsModal.classList.add("open");
+  }
+
+  function exportCSV() {
+    const headers = [
+      "Минута", "Выпуск_дет_мин", "Скорость_привода_%",
+      "Буфер_%", "Температура_С", "Мощность_кВт", "Накопленная_энергия_кВтч"
+    ];
+    const rows = state.history.map(h => [
+      h.minute, h.goodRate, h.motorSpeed,
+      h.bufferPct, h.motorTemp, h.powerKw, h.energyKwh
+    ].join(";"));
+
+    const csvContent = "\uFEFF" + [headers.join(";"), ...rows].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `conveyor_sim_${state.presetKey}_${state.minute}min.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // === 11. События ===
+  el.btnStart.addEventListener("click", startSim);
+  el.btnPause.addEventListener("click", stopSim);
+  el.btnStep.addEventListener("click", () => { if (!state.running) stepSimulation(); });
+  el.btnReset.addEventListener("click", () => applyPreset(state.presetKey));
+
+  el.speedSelect.addEventListener("change", () => {
+    state.speedMs = Number(el.speedSelect.value);
+    if (state.running) {
+      stopSim();
+      startSim();
+    }
+  });
+
+  el.modeAutoBtn.addEventListener("click", () => {
+    state.mode = "auto";
+    el.modeAutoBtn.classList.add("selected");
+    el.modeManualBtn.classList.remove("selected");
+    el.manualBox.classList.remove("active");
+    el.modeDesc.textContent = "Контроллер регулирует частоту привода для удержания выпуска в норме, останавливает ленту при заторе и отсеивает брак.";
+    addLog("Переключено в автоматический режим управления конвейером.");
+    renderSensors();
+  });
+
+  el.modeManualBtn.addEventListener("click", () => {
+    state.mode = "manual";
+    el.modeManualBtn.classList.add("selected");
+    el.modeAutoBtn.classList.remove("selected");
+    el.manualBox.classList.add("active");
+    el.manualSpeedSlider.value = state.motorSpeed;
+    el.manualSpeedVal.textContent = `${state.motorSpeed}%`;
+    el.manualSorterCheck.checked = state.sorterEnabled;
+    el.modeDesc.textContent = "Ручной режим: оператор самостоятельно задаёт скорость привода и включает сортировщик брака.";
+    addLog("Переключено в ручной режим управления оператором.");
+    renderSensors();
+  });
+
+  el.manualSpeedSlider.addEventListener("input", () => {
+    if (state.mode !== "manual") return;
+    const v = Number(el.manualSpeedSlider.value);
+    if ((state.motorSpeed === 0 && v > 0) || (state.motorSpeed > 0 && v === 0)) {
+      state.switches += 1;
+    }
+    state.motorSpeed = v;
+    el.manualSpeedVal.textContent = `${v}%`;
+    renderAll();
+  });
+
+  el.manualSorterCheck.addEventListener("change", () => {
+    if (state.mode !== "manual") return;
+    state.sorterEnabled = el.manualSorterCheck.checked;
+    state.switches += 1;
+    addLog(`Ручное управление: сортировщик брака ${state.sorterEnabled ? "включён" : "выключен"}.`);
+    renderSensors();
+  });
+
+  el.minRateInput.addEventListener("change", () => {
+    const v = Number(el.minRateInput.value);
+    if (v >= 5 && v < state.targetMax) {
+      state.targetMin = v;
+      renderAll();
+    } else {
+      el.minRateInput.value = state.targetMin;
+    }
+  });
+
+  el.maxRateInput.addEventListener("change", () => {
+    const v = Number(el.maxRateInput.value);
+    if (v > state.targetMin && v <= 55) {
+      state.targetMax = v;
+      renderAll();
+    } else {
+      el.maxRateInput.value = state.targetMax;
+    }
+  });
+
+  el.defectSlider.addEventListener("input", () => {
+    state.defectRate = Number(el.defectSlider.value);
+    el.defectVal.textContent = `${state.defectRate}%`;
+  });
+
+  el.clearSlider.addEventListener("input", () => {
+    state.downstreamCap = Number(el.clearSlider.value);
+    el.clearVal.textContent = `${state.downstreamCap} дет/мин`;
+  });
+
+  el.presetList.querySelectorAll(".preset-btn").forEach(btn => {
+    btn.addEventListener("click", () => applyPreset(btn.dataset.preset));
+  });
+
+  el.btnStats.addEventListener("click", openStats);
+  el.closeStatsBtn.addEventListener("click", () => el.statsModal.classList.remove("open"));
+  el.statsModal.addEventListener("click", e => {
+    if (e.target === el.statsModal) el.statsModal.classList.remove("open");
+  });
+  el.btnCsv.addEventListener("click", exportCSV);
+
+  // Старт
+  initCharts();
+  applyPreset("normal");
+  requestAnimationFrame(animateBelt);
+})();
+</script>
+</body>
+</html>

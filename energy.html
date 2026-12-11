@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Тема № 6 — Система мониторинга энергопотребления</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f3f6fa;
+      --card: #ffffff;
+      --border: #dce3ec;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #16a34a;
+      --success-bg: #dcfce7;
+      --warn: #d97706;
+      --warn-bg: #fef3c7;
+      --danger: #dc2626;
+      --danger-bg: #fee2e2;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 1420px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* Header */
+    .header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .title-block h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    .title-block p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button, select {
+      font: inherit;
+      font-size: 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    button:hover { background: #f8fafc; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: 600; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; border-color: var(--success); font-weight: 600; }
+    .btn-success:hover { background: #15803d; }
+    .btn-danger { background: #fff; color: var(--danger); border-color: #fecaca; }
+    .btn-danger:hover { background: var(--danger-bg); }
+
+    /* KPI Row */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .kpi-value { font-size: 21px; font-weight: 700; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-ok { background: var(--success-bg); color: var(--success); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn); }
+    .badge-bad { background: var(--danger-bg); color: var(--danger); }
+    .badge-neutral { background: #e2e8f0; color: #334155; }
+
+    /* Main Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.65fr 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+
+    .panel-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0 0 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .panel-sub { font-size: 12px; color: var(--muted); font-weight: 400; }
+
+    /* Consumers Grid */
+    .nodes-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .node-card {
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: #fff;
+      transition: 0.25s ease;
+    }
+    .node-card.state-on { border-color: #93c5fd; background: linear-gradient(180deg, #eff6ff, #ffffff 60%); }
+    .node-card.state-eco { border-color: #fcd34d; background: linear-gradient(180deg, #fefce8, #ffffff 60%); }
+    .node-card.state-off { border-color: #cbd5e1; border-style: dashed; background: #f8fafc; opacity: 0.88; }
+
+    .node-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .node-name { font-weight: 700; font-size: 14px; }
+    .node-meta { font-size: 11px; color: var(--muted); }
+
+    .node-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 8px;
+      margin-bottom: 8px;
+    }
+    .metric-val { font-weight: 700; font-size: 14px; display: block; }
+    .metric-lbl { font-size: 11px; color: var(--muted); }
+
+    .load-bar-wrap {
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+    .load-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #3b82f6, #2563eb);
+      transition: width 0.25s ease;
+    }
+    .state-eco .load-bar { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+
+    .node-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      font-size: 12px;
+    }
+    .relay-btns { display: flex; gap: 4px; }
+    .relay-btn {
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 6px;
+    }
+    .relay-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    /* Charts */
+    .charts-wrap { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    .chart-box { position: relative; height: 230px; width: 100%; }
+
+    /* Right Controls */
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .mode-btn {
+      padding: 9px 10px;
+      font-weight: 600;
+      text-align: center;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+    }
+    .mode-btn.selected { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .form-group { margin-bottom: 12px; }
+    .form-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+    .form-group input[type="range"] { width: 100%; }
+    .inputs-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .num-input {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font: inherit;
+      font-size: 13px;
+    }
+
+    .preset-list { display: flex; flex-direction: column; gap: 6px; }
+    .preset-btn {
+      text-align: left;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+    .preset-btn.active-preset {
+      border-color: var(--primary);
+      background: #eff6ff;
+      font-weight: 600;
+    }
+
+    .loop-diagram {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      text-align: center;
+      font-size: 11px;
+    }
+    .loop-node {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 4px;
+      transition: 0.2s;
+    }
+    .loop-node.pulse { border-color: var(--primary); background: #eff6ff; }
+    .loop-node strong { display: block; font-size: 12px; margin-bottom: 2px; }
+
+    /* Log */
+    .log-box {
+      max-height: 210px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #f8fafc;
+      font-size: 12px;
+    }
+    .log-item {
+      padding: 6px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      gap: 8px;
+      align-items: baseline;
+    }
+    .log-item:last-child { border-bottom: none; }
+    .log-time {
+      font-family: ui-monospace, monospace;
+      color: var(--muted);
+      min-width: 58px;
+      font-weight: 600;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      max-width: 780px;
+      width: 100%;
+      padding: 20px;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .modal-header h2 { margin: 0; font-size: 18px; }
+
+    table.stats-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 10px;
+    }
+    table.stats-table th, table.stats-table td {
+      border: 1px solid var(--border);
+      padding: 7px 9px;
+      text-align: left;
+    }
+    table.stats-table th { background: #f8fafc; font-weight: 600; }
+
+    @media (max-width: 1050px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .main-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .nodes-grid { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <header class="header">
+    <div class="title-block">
+      <h1>Система мониторинга и балансировки энергопотребления</h1>
+      <p>Практическое задание · Тема № 6 · Имитационная модель с обратной связью</p>
+    </div>
+    <div class="controls-bar">
+      <button id="btnStart" class="btn-success">▶ Старт</button>
+      <button id="btnPause" disabled>⏸ Пауза</button>
+      <button id="btnStep">⏭ Шаг (+1 мин)</button>
+      <button id="btnReset" class="btn-danger">↺ Сброс</button>
+      <select id="speedSelect" title="Скорость моделирования">
+        <option value="1000">1× (1 шаг/сек)</option>
+        <option value="500" selected>2× (2 шага/сек)</option>
+        <option value="200">5× (5 шагов/сек)</option>
+        <option value="80">12× (быстро)</option>
+      </select>
+      <button id="btnStats" class="btn-primary">📊 Статистика</button>
+      <button id="btnCsv">⬇ CSV</button>
+    </div>
+  </header>
+
+  <!-- KPI Row -->
+  <section class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Модельное время</div>
+      <div class="kpi-value"><span id="kpiTime">0 мин</span></div>
+      <div class="kpi-sub" id="kpiClock">Смена: 08:00</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-label">Суммарная мощность сети</div>
+      <div class="kpi-value">
+        <span id="kpiPower">0.00 кВт</span>
+        <span id="kpiPowerBadge" class="badge badge-neutral">—</span>
+      </div>
+      <div class="kpi-sub" id="kpiTargetRange">Допустимо: 3.0–10.0 кВт</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-label">Параметры линии (датчики)</div>
+      <div class="kpi-value"><span id="kpiCurrent">0.0 А</span></div>
+      <div class="kpi-sub" id="kpiVoltage">Напряжение: 230 В · Загрузка 0%</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-label">Расход энергии и стоимость</div>
+      <div class="kpi-value">
+        <span id="kpiEnergy">0.000 кВт·ч</span>
+        <span id="kpiSavingBadge" class="badge badge-ok">−0%</span>
+      </div>
+      <div class="kpi-sub" id="kpiCost">0.00 ₽ (тариф 6.0 ₽/кВт·ч)</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-label">Первая нормализация</div>
+      <div class="kpi-value"><span id="kpiNorm">—</span></div>
+      <div class="kpi-sub" id="kpiSwitches">Срабатываний реле: 0</div>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <div class="main-grid">
+
+    <!-- Left Column -->
+    <div>
+      <div class="panel">
+        <div class="panel-title">
+          <span>Группы потребителей объекта и реле управления</span>
+          <span class="panel-sub">При перегрузке контроллер снижает нагрузку по приоритетам (4 → 3 → 2)</span>
+        </div>
+        <div class="nodes-grid" id="nodesGrid"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>Графики мониторинга сети</span>
+          <span class="panel-sub">Зелёная зона — штатный рабочий диапазон мощности (кВт)</span>
+        </div>
+        <div class="charts-wrap">
+          <div class="chart-box">
+            <canvas id="totalChart"></canvas>
+          </div>
+          <div class="chart-box">
+            <canvas id="zonesChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>Журнал мониторинга и срабатываний защиты</span>
+          <span class="panel-sub" id="logCount">Записей: 0</span>
+        </div>
+        <div class="log-box" id="logBox"></div>
+      </div>
+    </div>
+
+    <!-- Right Column -->
+    <div>
+      <div class="panel">
+        <div class="panel-title"><span>Режим управления</span></div>
+        <div class="mode-switch">
+          <button id="modeAutoBtn" class="mode-btn selected">🤖 Автоматический</button>
+          <button id="modeManualBtn" class="mode-btn">🖐 Ручной</button>
+        </div>
+        <p id="modeDesc" style="margin:0; font-size:12px; color:var(--muted);">
+          Контроллер автоматически отслеживает лимит мощности, переводит неприоритетные узлы в ЭКО/ОТКЛ при перегрузке и восстанавливает питание при спаде.
+        </p>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">
+          <span>Сценарии экспериментов</span>
+          <span class="panel-sub">Сброс в начальные условия</span>
+        </div>
+        <div class="preset-list" id="presetList">
+          <button class="preset-btn active-preset" data-preset="normal">
+            <span>1. Штатный режим работы</span>
+            <span class="badge badge-ok">7.5 кВт</span>
+          </button>
+          <button class="preset-btn" data-preset="overload">
+            <span>2. Пиковая перегрузка сети</span>
+            <span class="badge badge-bad">14.0 кВт &gt; 10.0</span>
+          </button>
+          <button class="preset-btn" data-preset="deficit">
+            <span>3. Ограничение лимита линии</span>
+            <span class="badge badge-warn">Лимит 7.0 кВт</span>
+          </button>
+          <button class="preset-btn" data-preset="night">
+            <span>4. Ночная смена / холостой ход</span>
+            <span class="badge badge-neutral">Низкий спрос</span>
+          </button>
+          <button class="preset-btn" data-preset="surge">
+            <span>5. Импульсный скачок спроса</span>
+            <span class="badge badge-warn">Пуск станков</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span>Параметры сети и порогов</span></div>
+
+        <div class="inputs-2col form-group">
+          <div>
+            <div class="form-row"><label for="minKwInput">Мин. порог (кВт)</label></div>
+            <input type="number" id="minKwInput" class="num-input" value="3.0" min="0.5" max="8" step="0.5" />
+          </div>
+          <div>
+            <div class="form-row"><label for="maxKwInput">Лимит сети (кВт)</label></div>
+            <input type="number" id="maxKwInput" class="num-input" value="10.0" min="4" max="15" step="0.5" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="form-row">
+            <label for="demandSlider">Общий коэффициент спроса нагрузки:</label>
+            <strong id="demandVal">100%</strong>
+          </div>
+          <input type="range" id="demandSlider" min="40" max="125" step="5" value="100" />
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+          <div class="form-row">
+            <label for="tariffInput">Тариф электроэнергии (₽ / кВт·ч):</label>
+            <input type="number" id="tariffInput" class="num-input" style="width:90px;" value="6.0" min="1" max="20" step="0.5" />
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span>Контур обратной связи</span></div>
+        <div class="loop-diagram">
+          <div class="loop-node" id="nodeObj"><strong>1. Объект</strong>4 группы нагрузки</div>
+          <div class="loop-node" id="nodeSens"><strong>2. Датчики</strong>кВт, Ток А, Вольт</div>
+          <div class="loop-node" id="nodeCtrl"><strong>3. Контроллер</strong>Контроль лимита</div>
+          <div class="loop-node" id="nodeAct"><strong>4. Реле</strong>ВКЛ / ЭКО / ОТКЛ</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Statistics Modal -->
+<div class="modal-backdrop" id="statsModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Итоговая статистика энергопотребления</h2>
+      <button id="closeStatsBtn">✕ Закрыть</button>
+    </div>
+    <div id="statsSummary"></div>
+    <table class="stats-table">
+      <thead>
+        <tr>
+          <th>Потребитель</th>
+          <th>Приоритет</th>
+          <th>Нач. / Тек. кВт</th>
+          <th>Время ВКЛ</th>
+          <th>Перекл. реле</th>
+          <th>Расход (кВт·ч / ₽)</th>
+        </tr>
+      </thead>
+      <tbody id="statsTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+(() => {
+  // === 1. Конфигурация потребителей электроэнергии ===
+  const CONSUMER_TEMPLATES = [
+    {
+      id: "server",
+      name: "Серверная и АСУ",
+      priority: 1,
+      priorityLabel: "P1 · Критический",
+      nomKw: 2.5,
+      color: "#2563eb",
+      canAutoShed: false
+    },
+    {
+      id: "machines",
+      name: "Производственные станки",
+      priority: 2,
+      priorityLabel: "P2 · Высокий",
+      nomKw: 5.5,
+      color: "#8b5cf6",
+      canAutoShed: true
+    },
+    {
+      id: "hvac",
+      name: "Вентиляция и климат",
+      priority: 3,
+      priorityLabel: "P3 · Средний",
+      nomKw: 3.5,
+      color: "#f59e0b",
+      canAutoShed: true
+    },
+    {
+      id: "lights",
+      name: "Освещение и офисы",
+      priority: 4,
+      priorityLabel: "P4 · Низкий",
+      nomKw: 2.5,
+      color: "#10b981",
+      canAutoShed: true
+    }
+  ];
+
+  // === 2. Готовые сценарии экспериментов ===
+  const PRESETS = {
+    normal: {
+      name: "Штатный режим работы",
+      minKw: 3.0,
+      maxKw: 10.0,
+      demandFactor: 100,
+      initialModes: ["on", "eco", "eco", "on"], // ~ 2.5 + 2.75 + 1.75 + 2.5 = 9.5 (или чуть ниже)
+      baseDemands: [2.2, 3.3, 1.8, 1.4]
+    },
+    overload: {
+      name: "Пиковая перегрузка сети",
+      minKw: 3.0,
+      maxKw: 10.0,
+      demandFactor: 100,
+      initialModes: ["on", "on", "on", "on"],
+      baseDemands: [2.5, 5.5, 3.5, 2.5] // 14.0 кВт > 10.0 кВт
+    },
+    deficit: {
+      name: "Ограничение лимита линии (7.0 кВт)",
+      minKw: 2.5,
+      maxKw: 7.0,
+      demandFactor: 100,
+      initialModes: ["on", "on", "on", "on"],
+      baseDemands: [2.4, 4.8, 3.0, 2.0] // 12.2 кВт > 7.0 кВт
+    },
+    night: {
+      name: "Ночная смена / холостой ход",
+      minKw: 2.0,
+      maxKw: 10.0,
+      demandFactor: 60,
+      initialModes: ["on", "off", "on", "on"],
+      baseDemands: [2.0, 0.5, 2.5, 1.8]
+    },
+    surge: {
+      name: "Импульсный скачок спроса",
+      minKw: 3.0,
+      maxKw: 10.0,
+      demandFactor: 115,
+      initialModes: ["on", "on", "on", "on"],
+      baseDemands: [2.3, 5.2, 3.2, 2.2]
+    }
+  };
+
+  // === 3. Состояние модели ===
+  const state = {
+    running: false,
+    timerId: null,
+    speedMs: 500,
+    mode: "auto", // "auto" | "manual"
+    presetKey: "normal",
+    minute: 0,
+    minKw: 3.0,
+    maxKw: 10.0,
+    demandFactor: 100,
+    tariff: 6.0,
+    firstNormMin: null,
+    totalEnergyKwh: 0,
+    baselineEnergyKwh: 0,
+    totalSwitches: 0,
+    consumers: [],
+    history: [],
+    logs: []
+  };
+
+  const el = {
+    btnStart: document.getElementById("btnStart"),
+    btnPause: document.getElementById("btnPause"),
+    btnStep: document.getElementById("btnStep"),
+    btnReset: document.getElementById("btnReset"),
+    speedSelect: document.getElementById("speedSelect"),
+    btnStats: document.getElementById("btnStats"),
+    btnCsv: document.getElementById("btnCsv"),
+    kpiTime: document.getElementById("kpiTime"),
+    kpiClock: document.getElementById("kpiClock"),
+    kpiPower: document.getElementById("kpiPower"),
+    kpiPowerBadge: document.getElementById("kpiPowerBadge"),
+    kpiTargetRange: document.getElementById("kpiTargetRange"),
+    kpiCurrent: document.getElementById("kpiCurrent"),
+    kpiVoltage: document.getElementById("kpiVoltage"),
+    kpiEnergy: document.getElementById("kpiEnergy"),
+    kpiSavingBadge: document.getElementById("kpiSavingBadge"),
+    kpiCost: document.getElementById("kpiCost"),
+    kpiNorm: document.getElementById("kpiNorm"),
+    kpiSwitches: document.getElementById("kpiSwitches"),
+    nodesGrid: document.getElementById("nodesGrid"),
+    logBox: document.getElementById("logBox"),
+    logCount: document.getElementById("logCount"),
+    modeAutoBtn: document.getElementById("modeAutoBtn"),
+    modeManualBtn: document.getElementById("modeManualBtn"),
+    modeDesc: document.getElementById("modeDesc"),
+    minKwInput: document.getElementById("minKwInput"),
+    maxKwInput: document.getElementById("maxKwInput"),
+    demandSlider: document.getElementById("demandSlider"),
+    demandVal: document.getElementById("demandVal"),
+    tariffInput: document.getElementById("tariffInput"),
+    presetList: document.getElementById("presetList"),
+    statsModal: document.getElementById("statsModal"),
+    closeStatsBtn: document.getElementById("closeStatsBtn"),
+    statsSummary: document.getElementById("statsSummary"),
+    statsTableBody: document.getElementById("statsTableBody")
+  };
+
+  // === 4. Графики Chart.js ===
+  let totalChart = null;
+  let zonesChart = null;
+
+  const greenZonePlugin = {
+    id: "greenZoneEnergy",
+    beforeDraw(chart) {
+      if (chart.canvas.id !== "totalChart") return;
+      const { ctx, chartArea, scales } = chart;
+      if (!chartArea || !scales.y) return;
+      const yTop = scales.y.getPixelForValue(state.maxKw);
+      const yBottom = scales.y.getPixelForValue(state.minKw);
+      const clampedTop = Math.max(chartArea.top, yTop);
+      const clampedBottom = Math.min(chartArea.bottom, yBottom);
+      if (clampedBottom <= clampedTop) return;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(34, 197, 94, 0.14)";
+      ctx.fillRect(chartArea.left, clampedTop, chartArea.width, clampedBottom - clampedTop);
+
+      // Красная линия верхнего лимита
+      ctx.strokeStyle = "rgba(220, 38, 38, 0.65)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(chartArea.left, clampedTop);
+      ctx.lineTo(chartArea.right, clampedTop);
+      ctx.stroke();
+
+      // Зелёная линия нижнего порога
+      ctx.strokeStyle = "rgba(22, 163, 74, 0.45)";
+      ctx.beginPath();
+      ctx.moveTo(chartArea.left, clampedBottom);
+      ctx.lineTo(chartArea.right, clampedBottom);
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+
+  function initCharts() {
+    if (typeof Chart === "undefined") return;
+    Chart.register(greenZonePlugin);
+
+    totalChart = new Chart(document.getElementById("totalChart").getContext("2d"), {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: "Фактическая мощность сети, кВт",
+            data: [],
+            borderColor: "#2563eb",
+            backgroundColor: "rgba(37, 99, 235, 0.10)",
+            fill: true,
+            borderWidth: 2.5,
+            tension: 0.25,
+            pointRadius: 0
+          },
+          {
+            label: "Спрос без ограничений, кВт",
+            data: [],
+            borderColor: "#94a3b8",
+            borderWidth: 1.8,
+            borderDash: [5, 5],
+            tension: 0.2,
+            pointRadius: 0
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { mode: "index", intersect: false },
+        scales: {
+          x: { title: { display: true, text: "Модельное время (мин)" } },
+          y: { min: 0, suggestedMax: 16, title: { display: true, text: "Мощность (кВт)" } }
+        }
+      }
+    });
+
+    zonesChart = new Chart(document.getElementById("zonesChart").getContext("2d"), {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: CONSUMER_TEMPLATES.map(tpl => ({
+          label: tpl.name + ", кВт",
+          data: [],
+          borderColor: tpl.color,
+          borderWidth: 2,
+          tension: 0.25,
+          pointRadius: 0
+        }))
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { mode: "index", intersect: false },
+        scales: {
+          x: { title: { display: true, text: "Модельное время (мин)" } },
+          y: { min: 0, suggestedMax: 6, title: { display: true, text: "Потребители (кВт)" } }
+        }
+      }
+    });
+  }
+
+  // === 5. Вспомогательные функции ===
+  function formatClock(totalMinutes) {
+    const startMins = 8 * 60 + totalMinutes;
+    const h = Math.floor(startMins / 60) % 24;
+    const m = startMins % 60;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  }
+
+  function addLog(text) {
+    state.logs.unshift({ minute: state.minute, text });
+    if (state.logs.length > 150) state.logs.pop();
+    renderLogs();
+  }
+
+  function modeMultiplier(relayState) {
+    if (relayState === "on") return 1.0;
+    if (relayState === "eco") return 0.5;
+    return 0.0;
+  }
+
+  function getTotalPower() {
+    return state.consumers.reduce((s, c) => s + c.currentKw, 0);
+  }
+
+  function getTotalDemand() {
+    return state.consumers.reduce((s, c) => s + c.demandKw, 0);
+  }
+
+  function isInNorm(powerKw) {
+    return powerKw >= state.minKw && powerKw <= state.maxKw;
+  }
+
+  // === 6. Загрузка сценария и сброс ===
+  function applyPreset(presetKey) {
+    stopSim();
+    state.presetKey = presetKey;
+    const preset = PRESETS[presetKey];
+
+    state.minute = 0;
+    state.minKw = preset.minKw;
+    state.maxKw = preset.maxKw;
+    state.demandFactor = preset.demandFactor;
+    state.firstNormMin = null;
+    state.totalEnergyKwh = 0;
+    state.baselineEnergyKwh = 0;
+    state.totalSwitches = 0;
+    state.history = [];
+    state.logs = [];
+
+    el.minKwInput.value = state.minKw;
+    el.maxKwInput.value = state.maxKw;
+    el.demandSlider.value = state.demandFactor;
+    el.demandVal.textContent = `${state.demandFactor}%`;
+
+    document.querySelectorAll(".preset-btn").forEach(btn => {
+      btn.classList.toggle("active-preset", btn.dataset.preset === presetKey);
+    });
+
+    state.consumers = CONSUMER_TEMPLATES.map((tpl, idx) => {
+      const demandKw = Math.min(tpl.nomKw, preset.baseDemands[idx] * (state.demandFactor / 100));
+      const relay = preset.initialModes[idx];
+      const currentKw = Number((demandKw * modeMultiplier(relay)).toFixed(2));
+      return {
+        ...tpl,
+        baseDemand: preset.baseDemands[idx],
+        demandKw,
+        relay, // "on" | "eco" | "off"
+        initialKw: currentKw,
+        currentKw,
+        activeMinutes: relay !== "off" ? 0 : 0,
+        switches: 0,
+        energyKwh: 0
+      };
+    });
+
+    const totalKw = getTotalPower();
+    if (isInNorm(totalKw)) {
+      state.firstNormMin = 0;
+    }
+
+    recordSnapshot();
+    addLog(`Загружен сценарий «${preset.name}». Начальная нагрузка: ${totalKw.toFixed(2)} кВт (лимит ${state.maxKw.toFixed(1)} кВт).`);
+    renderAll();
+  }
+
+  function recordSnapshot() {
+    state.history.push({
+      minute: state.minute,
+      clock: formatClock(state.minute),
+      totalKw: Number(getTotalPower().toFixed(3)),
+      demandKw: Number(getTotalDemand().toFixed(3)),
+      zones: state.consumers.map(c => Number(c.currentKw.toFixed(3))),
+      totalEnergyKwh: Number(state.totalEnergyKwh.toFixed(4))
+    });
+  }
+
+  // === 7. Шаг моделирования (1 модельная минута) ===
+  function stepSimulation() {
+    state.minute += 1;
+
+    // Небольшие естественные колебания спроса (±3%) и обновление от ползунка
+    state.consumers.forEach((c, idx) => {
+      const jitter = 1 + Math.sin(state.minute * 0.4 + idx * 1.7) * 0.03;
+      c.demandKw = Math.min(c.nomKw * 1.1, Math.max(0.2, c.baseDemand * (state.demandFactor / 100) * jitter));
+    });
+
+    // Логика контроллера (Автоматический режим)
+    if (state.mode === "auto") {
+      const totalKw = getTotalPower();
+
+      if (totalKw > state.maxKw) {
+        // Ищем наименее приоритетный узел, который можно ограничить (P4 -> P3 -> P2)
+        const candidates = [...state.consumers]
+          .filter(c => c.canAutoShed && c.relay !== "off")
+          .sort((a, b) => b.priority - a.priority);
+
+        // Сначала переводим в ECO, если ещё ON; если все в ECO — выключаем самый низкий приоритет
+        let target = candidates.find(c => c.relay === "on");
+        if (target) {
+          target.relay = "eco";
+          target.switches += 1;
+          state.totalSwitches += 1;
+          addLog(`Перегрузка (${totalKw.toFixed(2)} > ${state.maxKw.toFixed(1)} кВт): «${target.name}» переведён в режим ЭКО (50%).`);
+        } else {
+          // Если P4/P3 уже в ЭКО, отключаем начиная с P4 (кроме P2 станков, их стараемся держать хотя бы в ЭКО если хватает)
+          const offTarget = candidates.find(c => c.priority >= 3) || candidates[0];
+          if (offTarget) {
+            offTarget.relay = "off";
+            offTarget.switches += 1;
+            state.totalSwitches += 1;
+            addLog(`Критическая перегрузка (${totalKw.toFixed(2)} кВт): реле отключило «${offTarget.name}».`);
+          }
+        }
+      } else if (totalKw < state.maxKw - 1.5) {
+        // Гистерезис: восстанавливаем приоритетные узлы (P2 -> P3 -> P4), если запас позволяет
+        const restoreList = [...state.consumers]
+          .filter(c => c.canAutoShed && c.relay !== "on")
+          .sort((a, b) => a.priority - b.priority);
+
+        for (const cand of restoreList) {
+          const nextRelay = cand.relay === "off" ? "eco" : "on";
+          const addedKw = cand.demandKw * (modeMultiplier(nextRelay) - modeMultiplier(cand.relay));
+          if (totalKw + addedKw <= state.maxKw - 0.3) {
+            cand.relay = nextRelay;
+            cand.switches += 1;
+            state.totalSwitches += 1;
+            addLog(`Запас мощности в сети: «${cand.name}» восстановлен в режим ${nextRelay === "on" ? "ВКЛ (100%)" : "ЭКО (50%)"}.`);
+            break;
+          }
+        }
+      }
+    }
+
+    // Инерция датчиков/оборудования и подсчёт энергии E = P * t / 60
+    state.consumers.forEach(c => {
+      const targetKw = c.demandKw * modeMultiplier(c.relay);
+      c.currentKw = c.currentKw + 0.65 * (targetKw - c.currentKw);
+      if (c.currentKw < 0.02 && c.relay === "off") c.currentKw = 0;
+
+      if (c.relay !== "off") c.activeMinutes += 1;
+      const stepEnergy = c.currentKw / 60;
+      c.energyKwh += stepEnergy;
+      state.totalEnergyKwh += stepEnergy;
+      state.baselineEnergyKwh += c.demandKw / 60;
+    });
+
+    const newTotal = getTotalPower();
+    if (state.firstNormMin === null && isInNorm(newTotal)) {
+      state.firstNormMin = state.minute;
+      addLog(`Нагрузка сети вошла в допустимый диапазон (${newTotal.toFixed(2)} кВт на ${state.minute}-й мин).`);
+    }
+
+    recordSnapshot();
+    pulseLoop();
+    renderAll();
+  }
+
+  function pulseLoop() {
+    const nodes = ["nodeObj", "nodeSens", "nodeCtrl", "nodeAct"];
+    const active = nodes[state.minute % 4];
+    nodes.forEach(id => {
+      document.getElementById(id).classList.toggle("pulse", id === active);
+    });
+  }
+
+  // === 8. Запуск и пауза ===
+  function startSim() {
+    if (state.running) return;
+    state.running = true;
+    el.btnStart.disabled = true;
+    el.btnPause.disabled = false;
+    state.timerId = setInterval(stepSimulation, state.speedMs);
+  }
+
+  function stopSim() {
+    state.running = false;
+    clearInterval(state.timerId);
+    state.timerId = null;
+    el.btnStart.disabled = false;
+    el.btnPause.disabled = true;
+  }
+
+  // === 9. Отрисовка интерфейса ===
+  function renderAll() {
+    renderKPI();
+    renderConsumers();
+    renderCharts();
+  }
+
+  function renderKPI() {
+    el.kpiTime.textContent = `${state.minute} мин`;
+    el.kpiClock.textContent = `Смена: ${formatClock(state.minute)}`;
+
+    const totalKw = getTotalPower();
+    el.kpiPower.textContent = `${totalKw.toFixed(2)} кВт`;
+    el.kpiTargetRange.textContent = `Допустимо: ${state.minKw.toFixed(1)}–${state.maxKw.toFixed(1)} кВт`;
+
+    if (totalKw > state.maxKw) {
+      el.kpiPowerBadge.textContent = "Перегрузка";
+      el.kpiPowerBadge.className = "badge badge-bad";
+    } else if (totalKw < state.minKw) {
+      el.kpiPowerBadge.textContent = "Низкая нагрузка";
+      el.kpiPowerBadge.className = "badge badge-warn";
+    } else {
+      el.kpiPowerBadge.textContent = "В норме";
+      el.kpiPowerBadge.className = "badge badge-ok";
+    }
+
+    const overloadKw = Math.max(0, totalKw - state.maxKw);
+    const voltage = Math.max(205, Math.round(230 - overloadKw * 2.5));
+    const currentAmp = (totalKw * 1000) / voltage;
+    const loadPct = Math.round((totalKw / state.maxKw) * 100);
+
+    el.kpiCurrent.textContent = `${currentAmp.toFixed(1)} А`;
+    el.kpiVoltage.textContent = `Напряжение: ${voltage} В · Загрузка ${loadPct}%`;
+
+    el.kpiEnergy.textContent = `${state.totalEnergyKwh.toFixed(3)} кВт·ч`;
+    const cost = state.totalEnergyKwh * state.tariff;
+    el.kpiCost.textContent = `${cost.toFixed(2)} ₽ (тариф ${state.tariff.toFixed(1)} ₽/кВт·ч)`;
+
+    const savedPct = state.baselineEnergyKwh > 0
+      ? Math.max(0, Math.round((1 - state.totalEnergyKwh / state.baselineEnergyKwh) * 100))
+      : 0;
+    el.kpiSavingBadge.textContent = `−${savedPct}%`;
+
+    el.kpiNorm.textContent = state.firstNormMin !== null ? `${state.firstNormMin} мин` : "—";
+    el.kpiSwitches.textContent = `Срабатываний реле: ${state.totalSwitches}`;
+  }
+
+  function renderConsumers() {
+    el.nodesGrid.innerHTML = "";
+    state.consumers.forEach((c, idx) => {
+      const pctOfNom = Math.min(100, Math.round((c.currentKw / c.nomKw) * 100));
+      const amp = ((c.currentKw * 1000) / 230).toFixed(1);
+
+      let relayBadge = "badge-ok";
+      let relayText = "ВКЛ (100%)";
+      if (c.relay === "eco") { relayBadge = "badge-warn"; relayText = "ЭКО (50%)"; }
+      if (c.relay === "off") { relayBadge = "badge-neutral"; relayText = "ОТКЛ (0%)"; }
+
+      const card = document.createElement("div");
+      card.className = `node-card state-${c.relay}`;
+      card.innerHTML = `
+        <div class="node-top">
+          <div>
+            <div class="node-name">${c.name}</div>
+            <div class="node-meta">${c.priorityLabel} · макс. ${c.nomKw.toFixed(1)} кВт</div>
+          </div>
+          <span class="badge ${relayBadge}">${relayText}</span>
+        </div>
+
+        <div class="node-metrics">
+          <div>
+            <span class="metric-val">${c.currentKw.toFixed(2)} кВт</span>
+            <span class="metric-lbl">Мощность</span>
+          </div>
+          <div>
+            <span class="metric-val">${amp} А</span>
+            <span class="metric-lbl">Ток линии</span>
+          </div>
+          <div>
+            <span class="metric-val">${c.energyKwh.toFixed(3)}</span>
+            <span class="metric-lbl">кВт·ч</span>
+          </div>
+        </div>
+
+        <div class="load-bar-wrap" title="Доля от номинала">
+          <div class="load-bar" style="width:${pctOfNom}%"></div>
+        </div>
+
+        <div class="node-actions">
+          <span>Спрос: <strong>${c.demandKw.toFixed(2)} кВт</strong></span>
+          <div class="relay-btns">
+            <button class="relay-btn ${c.relay === "on" ? "active" : ""}" data-idx="${idx}" data-set="on" ${state.mode === "auto" ? "disabled" : ""}>ВКЛ</button>
+            <button class="relay-btn ${c.relay === "eco" ? "active" : ""}" data-idx="${idx}" data-set="eco" ${state.mode === "auto" ? "disabled" : ""}>ЭКО</button>
+            <button class="relay-btn ${c.relay === "off" ? "active" : ""}" data-idx="${idx}" data-set="off" ${state.mode === "auto" ? "disabled" : ""}>ОТКЛ</button>
+          </div>
+        </div>
+      `;
+      el.nodesGrid.appendChild(card);
+    });
+
+    el.nodesGrid.querySelectorAll("[data-set]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (state.mode !== "manual") return;
+        const idx = Number(btn.dataset.idx);
+        const newRelay = btn.dataset.set;
+        const c = state.consumers[idx];
+        if (c.relay !== newRelay) {
+          c.relay = newRelay;
+          c.switches += 1;
+          state.totalSwitches += 1;
+          addLog(`Ручное управление: «${c.name}» переключён в ${newRelay.toUpperCase()}.`);
+          renderAll();
+        }
+      });
+    });
+  }
+
+  function renderCharts() {
+    if (!totalChart || !zonesChart) return;
+    const slice = state.history.slice(-120);
+    const labels = slice.map(p => p.minute);
+
+    totalChart.data.labels = labels;
+    totalChart.data.datasets[0].data = slice.map(p => p.totalKw);
+    totalChart.data.datasets[1].data = slice.map(p => p.demandKw);
+    totalChart.update("none");
+
+    zonesChart.data.labels = labels;
+    state.consumers.forEach((_, idx) => {
+      zonesChart.data.datasets[idx].data = slice.map(p => p.zones[idx]);
+    });
+    zonesChart.update("none");
+  }
+
+  function renderLogs() {
+    el.logCount.textContent = `Записей: ${state.logs.length}`;
+    el.logBox.innerHTML = state.logs.map(item => `
+      <div class="log-item">
+        <span class="log-time">[${String(item.minute).padStart(3, "0")} м]</span>
+        <span>${item.text}</span>
+      </div>
+    `).join("");
+  }
+
+  // === 10. Статистика и CSV ===
+  function openStats() {
+    const savedKwh = Math.max(0, state.baselineEnergyKwh - state.totalEnergyKwh);
+    const savedPct = state.baselineEnergyKwh > 0
+      ? ((savedKwh / state.baselineEnergyKwh) * 100).toFixed(1)
+      : "0.0";
+    const totalCost = state.totalEnergyKwh * state.tariff;
+    const savedCost = savedKwh * state.tariff;
+
+    el.statsSummary.innerHTML = `
+      <p style="margin:0 0 8px; font-size:14px;">
+        <strong>Сценарий:</strong> ${PRESETS[state.presetKey].name} ·
+        <strong>Режим:</strong> ${state.mode === "auto" ? "Автоматический" : "Ручной"} ·
+        <strong>Длительность:</strong> ${state.minute} мин
+      </p>
+      <p style="margin:0 0 8px; font-size:14px;">
+        <strong>Первая нормализация:</strong> ${state.firstNormMin !== null ? state.firstNormMin + " мин" : "не достигнута"} ·
+        <strong>Срабатываний реле:</strong> ${state.totalSwitches}
+      </p>
+      <p style="margin:0; font-size:14px;">
+        <strong>Потреблено:</strong> ${state.totalEnergyKwh.toFixed(4)} кВт·ч (${totalCost.toFixed(2)} ₽) ·
+        <strong>Без балансировки:</strong> ${state.baselineEnergyKwh.toFixed(4)} кВт·ч ·
+        <strong>Экономия:</strong> ${savedKwh.toFixed(4)} кВт·ч (${savedCost.toFixed(2)} ₽ / ${savedPct}%)
+      </p>
+    `;
+
+    el.statsTableBody.innerHTML = state.consumers.map(c => `
+      <tr>
+        <td>${c.name}</td>
+        <td>${c.priorityLabel}</td>
+        <td>${c.initialKw.toFixed(2)} → ${c.currentKw.toFixed(2)} кВт</td>
+        <td>${c.activeMinutes} мин</td>
+        <td>${c.switches}</td>
+        <td>${c.energyKwh.toFixed(4)} кВт·ч (${(c.energyKwh * state.tariff).toFixed(2)} ₽)</td>
+      </tr>
+    `).join("");
+
+    el.statsModal.classList.add("open");
+  }
+
+  function exportCSV() {
+    const headers = [
+      "Минута", "Время", "Факт_мощность_кВт", "Спрос_кВт",
+      "Серверная_кВт", "Станки_кВт", "Вентиляция_кВт", "Освещение_кВт",
+      "Накопленная_энергия_кВтч"
+    ];
+    const rows = state.history.map(h => [
+      h.minute, h.clock, h.totalKw, h.demandKw,
+      h.zones[0], h.zones[1], h.zones[2], h.zones[3],
+      h.totalEnergyKwh
+    ].join(";"));
+
+    const csvContent = "\uFEFF" + [headers.join(";"), ...rows].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `energy_monitoring_${state.presetKey}_${state.minute}min.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // === 11. События ===
+  el.btnStart.addEventListener("click", startSim);
+  el.btnPause.addEventListener("click", stopSim);
+  el.btnStep.addEventListener("click", () => { if (!state.running) stepSimulation(); });
+  el.btnReset.addEventListener("click", () => applyPreset(state.presetKey));
+
+  el.speedSelect.addEventListener("change", () => {
+    state.speedMs = Number(el.speedSelect.value);
+    if (state.running) {
+      stopSim();
+      startSim();
+    }
+  });
+
+  el.modeAutoBtn.addEventListener("click", () => {
+    state.mode = "auto";
+    el.modeAutoBtn.classList.add("selected");
+    el.modeManualBtn.classList.remove("selected");
+    el.modeDesc.textContent = "Контроллер автоматически отслеживает лимит мощности, переводит неприоритетные узлы в ЭКО/ОТКЛ при перегрузке и восстанавливает питание при спаде.";
+    addLog("Включён автоматический режим балансировки нагрузки.");
+    renderConsumers();
+  });
+
+  el.modeManualBtn.addEventListener("click", () => {
+    state.mode = "manual";
+    el.modeManualBtn.classList.add("selected");
+    el.modeAutoBtn.classList.remove("selected");
+    el.modeDesc.textContent = "Ручной режим: кнопки ВКЛ / ЭКО / ОТКЛ на карточках потребителей разблокированы для оператора.";
+    addLog("Включён ручной режим управления реле.");
+    renderConsumers();
+  });
+
+  el.minKwInput.addEventListener("change", () => {
+    const v = Number(el.minKwInput.value);
+    if (v >= 0 && v < state.maxKw) {
+      state.minKw = v;
+      renderAll();
+    } else {
+      el.minKwInput.value = state.minKw;
+    }
+  });
+
+  el.maxKwInput.addEventListener("change", () => {
+    const v = Number(el.maxKwInput.value);
+    if (v > state.minKw && v <= 20) {
+      state.maxKw = v;
+      renderAll();
+    } else {
+      el.maxKwInput.value = state.maxKw;
+    }
+  });
+
+  el.demandSlider.addEventListener("input", () => {
+    state.demandFactor = Number(el.demandSlider.value);
+    el.demandVal.textContent = `${state.demandFactor}%`;
+  });
+
+  el.tariffInput.addEventListener("change", () => {
+    const v = Number(el.tariffInput.value);
+    if (v > 0) {
+      state.tariff = v;
+      renderKPI();
+    }
+  });
+
+  el.presetList.querySelectorAll(".preset-btn").forEach(btn => {
+    btn.addEventListener("click", () => applyPreset(btn.dataset.preset));
+  });
+
+  el.btnStats.addEventListener("click", openStats);
+  el.closeStatsBtn.addEventListener("click", () => el.statsModal.classList.remove("open"));
+  el.statsModal.addEventListener("click", e => {
+    if (e.target === el.statsModal) el.statsModal.classList.remove("open");
+  });
+  el.btnCsv.addEventListener("click", exportCSV);
+
+  // Старт
+  initCharts();
+  applyPreset("normal");
+})();
+</script>
+</body>
+</html>
